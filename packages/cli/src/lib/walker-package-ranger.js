@@ -77,21 +77,30 @@ function updateImportMap(key, value, resolvedRoot, state) {
 }
 
 function deriveWildcardImportSubpath(normalizedSub, normalizedCondition, match) {
-  // Both the export subpath and the export condition are patterns that may
-  // contain a single wildcard segment. The goal here is to capture the
-  // matching wildcard token from the actual file path and graft it onto the
-  // import-side export pattern.
-  const [subPrefix, subSuffix = ""] = normalizedSub.split("*");
-  const [conditionPrefix, conditionSuffix = ""] = normalizedCondition.split("*");
+  // Both the export subpath and the export condition may contain a single
+  // wildcard segment. Normalize separators so behavior is consistent on
+  // Windows (backslashes) and POSIX (forward-slashes).
+  const sub = String(normalizedSub)
+    .replace(/\\/g, "/")
+    .replace(/^[.][\\/]+/, "");
+  const cond = String(normalizedCondition)
+    .replace(/\\/g, "/")
+    .replace(/^[.][\\/]+/, "");
+  const m = String(match).replace(/\\/g, "/");
 
-  let wildcardValue = match.startsWith(conditionPrefix)
-    ? match.slice(conditionPrefix.length)
-    : match;
+  const [subPrefix, subSuffix = ""] = sub.split("*");
+  const [conditionPrefix, conditionSuffix = ""] = cond.split("*");
+
+  // Remove the fixed portion of the condition from the matched path so we
+  // capture only the wildcard portion.
+  let wildcardValue = m.startsWith(conditionPrefix) ? m.slice(conditionPrefix.length) : m;
 
   if (conditionSuffix && wildcardValue.endsWith(conditionSuffix)) {
     wildcardValue = wildcardValue.slice(0, -conditionSuffix.length);
   }
 
+  // Recombine and ensure we return a forward-slash normalized path without
+  // a leading slash.
   return `${subPrefix}${wildcardValue}${subSuffix}`.replace(/\\/g, "/").replace(/^\//, "");
 }
 
@@ -266,7 +275,13 @@ async function walkPackageForExports(dependency, packageJson, resolvedRoot, stat
           if (exports[sub][condition]) {
             matched = true;
             if (sub.indexOf("*") >= 0) {
-              await walkExportPatterns(dependency, sub, exports[sub][condition], resolvedRoot, state);
+              await walkExportPatterns(
+                dependency,
+                sub,
+                exports[sub][condition],
+                resolvedRoot,
+                state,
+              );
             } else {
               trackExportConditions(dependency, exports, sub, condition, resolvedRoot, state);
             }
