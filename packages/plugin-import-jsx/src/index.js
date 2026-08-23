@@ -50,7 +50,6 @@ function resolvePluginImports(tree) {
   }
 }
 
-// a resource plugin is instantiated per lifecycle, so track reported modules at the module level
 const reportedObservabilityMismatches = new Set();
 
 function hasInferredObservabilityExport(tree) {
