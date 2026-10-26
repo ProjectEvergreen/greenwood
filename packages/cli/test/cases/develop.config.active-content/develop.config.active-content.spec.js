@@ -35,18 +35,18 @@ import { fileUrlToResolvedPrefixPath } from "@greenwood/cli/src/lib/resource-uti
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Develop Greenwood With: ", function () {
   const LABEL = "Active Content";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost";
-  const port = 1984;
+  let hostname;
   let runner;
 
   before(function () {
     this.context = {
-      hostname: `${hostname}:${port}`,
+      hostname,
     };
     runner = new Runner();
   });
@@ -55,18 +55,8 @@ describe("Develop Greenwood With: ", function () {
     before(async function () {
       await runner.setup(outputUrl);
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "develop",
-            onStdOut: (message) => {
-              if (message.includes(`Started local development server at http://localhost:1984`)) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "develop");
+      this.context.hostname = hostname;
     });
 
     describe("Data Client Import Map", () => {
@@ -74,7 +64,7 @@ describe("Develop Greenwood With: ", function () {
       let dom;
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}/`);
+        response = await fetch(`${hostname}/`);
         dom = new JSDOM(await response.text());
       });
 
@@ -99,7 +89,7 @@ describe("Develop Greenwood With: ", function () {
         let response;
 
         before(async function () {
-          response = await fetch(`${hostname}:${port}/___graph.json`, {
+          response = await fetch(`${hostname}/___graph.json`, {
             method: "GET",
             headers: {
               "x-content-key": "graph",
@@ -118,7 +108,7 @@ describe("Develop Greenwood With: ", function () {
         let response;
 
         before(async function () {
-          response = await fetch(`${hostname}:${port}/___graph.json`, {
+          response = await fetch(`${hostname}/___graph.json`, {
             headers: {
               "x-content-key": "route-/blog",
             },
@@ -136,7 +126,7 @@ describe("Develop Greenwood With: ", function () {
         let response;
 
         before(async function () {
-          response = await fetch(`${hostname}:${port}/___graph.json`, {
+          response = await fetch(`${hostname}/___graph.json`, {
             headers: {
               "x-content-key": "collection-nav",
             },
@@ -157,7 +147,7 @@ describe("Develop Greenwood With: ", function () {
         let response;
 
         before(async function () {
-          response = await fetch(`${hostname}:${port}/___graph.json`);
+          response = await fetch(`${hostname}/___graph.json`);
         });
 
         it("should return a 403 status", function () {
@@ -169,7 +159,7 @@ describe("Develop Greenwood With: ", function () {
         let response;
 
         before(async function () {
-          response = await fetch(`${hostname}:${port}/___graph.json`, {
+          response = await fetch(`${hostname}/___graph.json`, {
             headers: {
               "x-content-key": "bogus-key",
             },
@@ -188,7 +178,7 @@ describe("Develop Greenwood With: ", function () {
       let html;
 
       before(async function () {
-        const response = await fetch(`${hostname}:${port}/pricing/`);
+        const response = await fetch(`${hostname}/pricing/`);
 
         html = await response.text();
         dom = new JSDOM(html);
@@ -222,7 +212,7 @@ describe("Develop Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

@@ -1,12 +1,12 @@
 import { expect } from "chai";
-import net from "node:net";
+import { occupyPort, stopServer } from "../../../../../test/server.js";
 import { Runner } from "gallinago";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 
 describe("Serve Greenwood With: Production Server Port Already In Use", function () {
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const preferredPort = 8183;
+  let preferredPort;
   let hostname;
   const runner = new Runner();
   let blocker;
@@ -15,11 +15,9 @@ describe("Serve Greenwood With: Production Server Port Already In Use", function
     await runner.setup(outputUrl);
     await runner.runCommand(cliUrl, { args: "build" });
 
-    blocker = net.createServer();
-    await new Promise((resolve, reject) => {
-      blocker.once("error", reject);
-      blocker.listen(preferredPort, resolve);
-    });
+    blocker = await occupyPort();
+    preferredPort = blocker.address().port;
+    process.env.__GWD_TEST_PORT__ = String(preferredPort);
 
     await new Promise((resolve, reject) => {
       let output = "";
@@ -63,12 +61,11 @@ describe("Serve Greenwood With: Production Server Port Already In Use", function
   });
 
   after(async function () {
-    if (runner.childProcess?.exitCode === null && runner.childProcess?.signalCode === null) {
-      await runner.stopCommand();
-    }
+    await stopServer(runner);
     if (blocker?.listening) {
       await new Promise((resolve) => blocker.close(resolve));
     }
+    delete process.env.__GWD_TEST_PORT__;
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

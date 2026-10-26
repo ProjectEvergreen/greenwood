@@ -19,14 +19,14 @@
  *     index.html
  */
 import { expect } from "chai";
-import net from "node:net";
+import { occupyPort, stopServer } from "../../../../../test/server.js";
 import { Runner } from "gallinago";
 
 describe("Develop Greenwood With: ", function () {
   const LABEL = "Development Server Port Already In Use";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const preferredPort = 1988;
+  let preferredPort;
   let hostname;
   let runner;
   let blocker;
@@ -37,11 +37,9 @@ describe("Develop Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
-      blocker = net.createServer();
-      await new Promise((resolve, reject) => {
-        blocker.once("error", reject);
-        blocker.listen(preferredPort, resolve);
-      });
+      blocker = await occupyPort();
+      preferredPort = blocker.address().port;
+      process.env.__GWD_TEST_PORT__ = String(preferredPort);
 
       await runner.setup(outputUrl);
 
@@ -101,12 +99,11 @@ describe("Develop Greenwood With: ", function () {
   });
 
   after(async function () {
-    if (runner.childProcess?.exitCode === null && runner.childProcess?.signalCode === null) {
-      await runner.stopCommand();
-    }
+    await stopServer(runner);
     if (blocker?.listening) {
       await new Promise((resolve) => blocker.close(resolve));
     }
+    delete process.env.__GWD_TEST_PORT__;
     await runner.teardown([new URL(".greenwood", outputUrl), new URL("node_modules", outputUrl)]);
   });
 });
