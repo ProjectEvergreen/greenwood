@@ -22,6 +22,7 @@ import fs from "node:fs";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 function removeWhiteSpace(string = "") {
   return string.replace(/\n/g, "").replace(/ /g, "");
@@ -31,18 +32,17 @@ describe("Serve Greenwood With: ", function () {
   const LABEL = "A Single Page Application (SPA)";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost";
+  let hostname;
   const BODY_REGEX = /<body>(.*)<\/body>/s;
   const expected = removeWhiteSpace(
     fs.readFileSync(new URL("src/index.html", outputUrl), "utf-8").match(BODY_REGEX)[0],
   );
 
-  const port = 8080;
   let runner;
 
   before(function () {
     this.context = {
-      hostname: `${hostname}:${port}`,
+      hostname,
       publicDir: new URL("public/", outputUrl),
     };
     runner = new Runner();
@@ -53,18 +53,8 @@ describe("Serve Greenwood With: ", function () {
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "serve",
-            onStdOut: (message) => {
-              if (message.includes("Started server at http://localhost:8080")) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "serve");
+      this.context.hostname = hostname;
     });
 
     runSmokeTest(["public"], LABEL);
@@ -74,7 +64,7 @@ describe("Serve Greenwood With: ", function () {
       let body;
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}/`);
+        response = await fetch(`${hostname}/`);
         body = await response.clone().text();
       });
 
@@ -100,7 +90,7 @@ describe("Serve Greenwood With: ", function () {
       let body;
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}/artists/`);
+        response = await fetch(`${hostname}/artists/`);
         body = await response.clone().text();
       });
 
@@ -126,7 +116,7 @@ describe("Serve Greenwood With: ", function () {
       let body;
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}/artists/1`);
+        response = await fetch(`${hostname}/artists/1`);
         body = await response.clone().text();
       });
 
@@ -149,7 +139,7 @@ describe("Serve Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

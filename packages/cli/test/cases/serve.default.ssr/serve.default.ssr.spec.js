@@ -40,12 +40,13 @@ import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { Runner } from "gallinago";
 import { fileURLToPath } from "node:url";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "A Server Rendered Application (SSR)";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://127.0.0.1:8181";
+  let hostname;
   let runner;
 
   before(function () {
@@ -61,18 +62,8 @@ describe("Serve Greenwood With: ", function () {
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "serve",
-            onStdOut: (message) => {
-              if (message.includes("Started server at http://localhost:8181")) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "serve");
+      this.context.hostname = hostname;
     });
 
     runSmokeTest(["serve"], LABEL);
@@ -516,7 +507,7 @@ describe("Serve Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });
