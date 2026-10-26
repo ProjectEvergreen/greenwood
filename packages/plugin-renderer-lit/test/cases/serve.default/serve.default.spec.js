@@ -44,12 +44,13 @@ import fs from "node:fs";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Custom Lit Renderer for SSR";
   const cliUrl = new URL("../../../../cli/src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost:8080";
+  let hostname;
   let runner;
 
   before(function () {
@@ -64,18 +65,8 @@ describe("Serve Greenwood With: ", function () {
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "serve",
-            onStdOut: (message) => {
-              if (message.includes("Started server at http://localhost:8080")) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "serve");
+      this.context.hostname = hostname;
     });
 
     describe("Serve command with HTML route response using getBody, getLayout and getFrontmatter for the artists page", function () {
@@ -528,7 +519,7 @@ describe("Serve Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });
