@@ -29,7 +29,7 @@ jobs:
         run: yarn install --frozen-lockfile --network-timeout 1000000
 
       - name: Install Chrome from Puppeteer
-        run: npx puppeteer browsers install chrome
+        run: node ./node_modules/puppeteer/lib/puppeteer/node/cli.js browsers install chrome
 
       - name: Test
         run: deno task test:deno
