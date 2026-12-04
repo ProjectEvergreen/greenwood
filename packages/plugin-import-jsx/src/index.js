@@ -57,7 +57,12 @@ function hasInferredObservabilityExport(tree) {
     (node) =>
       node.type === "ExportNamedDeclaration" &&
       node.declaration?.type === "VariableDeclaration" &&
-      node.declaration.declarations?.[0]?.id?.name === "inferredObservability",
+      node.declaration.kind === "const" &&
+      node.declaration.declarations.length === 1 &&
+      node.declaration.declarations[0].id.type === "Identifier" &&
+      node.declaration.declarations[0].id.name === "inferredObservability" &&
+      node.declaration.declarations[0].init?.type === "Literal" &&
+      Boolean(node.declaration.declarations[0].init.value),
   );
 }
 
@@ -96,9 +101,8 @@ class ImportJsxResource {
     ) {
       reportedObservabilityMismatches.add(url.pathname);
       console.warn(
-        "Configuration warning: a JSX module exports inferredObservability but the plugin option is not enabled, so the Signal polyfill will not be injected and the page will throw at runtime.  Please pass greenwoodPluginImportJsx({ inferredObservability: true }).",
+        `Configuration warning: a JSX module (${url.pathname}) exports inferredObservability but the plugin option is not enabled, so the Signal polyfill will not be injected and the page will throw at runtime.  Please pass greenwoodPluginImportJsx({ inferredObservability: true }).`,
       );
-      console.debug(url.pathname);
     }
 
     return new Response(result, {

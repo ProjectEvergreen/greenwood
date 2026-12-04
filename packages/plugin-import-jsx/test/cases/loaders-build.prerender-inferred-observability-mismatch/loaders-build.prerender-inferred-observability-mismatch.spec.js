@@ -26,38 +26,40 @@
  * src/
  *   components/
  *     counter.jsx
+ *     disabled.jsx
  *   pages/
  *     index.html
  */
 import { expect } from "chai";
 import fs from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import path from "node:path";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
+import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL =
     "JSX based Signals Reactivity opted into per file while the plugin option is not enabled";
-  const cliPath = path.join(process.cwd(), "packages/cli/src/bin.js");
-  const outputPath = fileURLToPath(new URL(".", import.meta.url));
+  const cliUrl = new URL("../../../../cli/src/bin.js", import.meta.url);
+  const outputUrl = new URL("./", import.meta.url);
   let runner;
-  let output = "";
+  let warnings = "";
 
   before(function () {
     this.context = {
-      publicDir: path.join(outputPath, "public"),
+      publicDir: new URL("public/", outputUrl),
     };
-    runner = new Runner(false, true);
+    runner = new Runner({ forwardParentArgs: true });
   });
 
   describe(LABEL, function () {
     before(async function () {
-      await runner.setup(outputPath);
-      await runner.runCommand(cliPath, "build", {
-        onStdOut: (message) => {
-          output += message;
+      await runner.setup(outputUrl);
+      await runner.runCommand(cliUrl, {
+        args: "build",
+        onStdErr: (message) => {
+          warnings += message;
         },
       });
     });
@@ -65,10 +67,14 @@ describe("Build Greenwood With: ", function () {
     runSmokeTest(["public"], LABEL);
 
     describe("Build command output for the mismatched inferredObservability configuration", function () {
-      it("should report the JSX module that opted into inferred observability", function (done) {
-        expect(output).to.contain("src/components/counter.jsx");
+      it("should include the opted-in JSX module and remedy in the configuration warning", function () {
+        expect(warnings).to.contain("Configuration warning: a JSX module (");
+        expect(warnings).to.contain("src/components/counter.jsx) exports inferredObservability");
+        expect(warnings).to.contain("greenwoodPluginImportJsx({ inferredObservability: true })");
+      });
 
-        done();
+      it("should not warn for a JSX module that explicitly disables inferred observability", function () {
+        expect(warnings).not.to.contain("src/components/disabled.jsx");
       });
     });
 
@@ -77,7 +83,7 @@ describe("Build Greenwood With: ", function () {
       let scripts;
 
       before(async function () {
-        dom = await JSDOM.fromFile(path.resolve(this.context.publicDir, "./index.html"));
+        dom = await JSDOM.fromFile(fileURLToPath(new URL("index.html", this.context.publicDir)));
         scripts = await Array.fromAsync(
           fs.glob("counter.*.js", { cwd: new URL("./public/", import.meta.url) }),
         );
@@ -94,6 +100,12 @@ describe("Build Greenwood With: ", function () {
         expect(contents).to.contain("new Signal.Computed(");
       });
 
+      it("should still compile and prerender the explicitly disabled component", function () {
+        expect(dom.window.document.querySelector("wcc-disabled").textContent).to.contain(
+          "Inferred observability is disabled.",
+        );
+      });
+
       it("should not contain a script tag for exposing Signal globally", function (done) {
         const scriptModuleTags = Array.from(
           dom.window.document.querySelectorAll('head > script[type="module"]'),
@@ -107,10 +119,6 @@ describe("Build Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.teardown([
-      path.join(outputPath, "public"),
-      path.join(outputPath, ".greenwood"),
-      path.join(outputPath, "node_modules"),
-    ]);
+    await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });
