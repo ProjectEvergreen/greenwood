@@ -12,6 +12,11 @@
  * registry to named bindings to remove unused errors; omitted unused public APIs
  * and type comments; added a resolve(specifier, parent) wrapper for file URL
  * parents with import.meta.resolve's missing-file/directory URL behavior.
+ * Exposes export-resolution primitives for browser import-map generation. Unlike
+ * import-meta-resolve 4.2.0, preserves undefined for unmatched conditions and
+ * exhausted arrays of unmatched conditions, matching Node 24.13.1's resolver:
+ * https://github.com/nodejs/node/blob/v24.13.1/lib/internal/modules/esm/resolve.js#L486-L513
+ * This lets parent conditions fall back without treating explicit null as a miss.
  * Uses upstream's node/import conditions and realpath handling. It does not run
  * loader hooks or read runtime flags/import maps. Keep package-root lookup in
  * node-modules-utils.js: asset roots do not require resolving an ESM entry point.
@@ -936,7 +941,9 @@ function resolvePackageTarget(
     }
 
     if (lastException === undefined || lastException === null) {
-      return null;
+      // Match Node: an array of unmatched conditions may fall back at the parent.
+      // Preserve null for empty arrays and explicit null alternatives instead.
+      return lastException;
     }
 
     throw lastException;
@@ -979,7 +986,8 @@ function resolvePackageTarget(
       }
     }
 
-    return null;
+    // No eligible condition is different from an explicit null (blocked) target.
+    return undefined;
   }
 
   if (target === null) {
@@ -1373,4 +1381,4 @@ function resolve(specifier, parent) {
   }
 }
 
-export { resolve };
+export { resolve, packageExportsResolve, resolvePackageTarget };
