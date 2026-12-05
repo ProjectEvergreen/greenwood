@@ -129,14 +129,37 @@ async function walkPackageForExports(dependency, packageJson, resolvedRoot, stat
 // we recursively cache / memoize walkedPackages to account for scenarios where Greenwood can (pre)render concurrently
 async function walkPackageDependencies(packageJson, walkedPackages, parent, state) {
   const { diagnostics } = state;
-  const dependencies = Object.keys(packageJson.dependencies || {});
+  // support peer deps too, e.g. for Lume
+  // https://app.unpkg.com/lume@0.3.0-alpha.46/files/package.json#L86
+  // https://github.com/ProjectEvergreen/greenwood/issues/1869
+  const dependencies = new Set([
+    ...Object.keys(packageJson.dependencies || {}),
+    ...Object.keys(packageJson.peerDependencies || {}),
+  ]);
 
   for (const dependency of dependencies) {
     // isolate failures per dependency, so one package with an unexpected exports shape
     // degrades to an error for that package instead of silently dropping every remaining
     // dependency from the import map
     try {
-      const resolved = resolveBareSpecifier(dependency, parent, diagnostics);
+      // An optional peer may legitimately be absent.
+      // A regular dependency remains required, even when it is also declared as an optional peer.
+      const isPeer =
+        Object.hasOwn(packageJson.peerDependencies || {}, dependency) &&
+        !Object.hasOwn(packageJson.dependencies || {}, dependency);
+      const isOptionalPeer = isPeer && packageJson.peerDependenciesMeta?.[dependency]?.optional;
+      const resolved = resolveBareSpecifier(
+        dependency,
+        parent,
+        isOptionalPeer ? new Map() : diagnostics,
+      );
+
+      if (!resolved && isPeer && !isOptionalPeer) {
+        diagnostics.set(
+          dependency,
+          `${diagnostics.get(dependency)}\nRequired peer of \`${packageJson.name || parent}\`: \`${dependency}@${packageJson.peerDependencies[dependency]}\``,
+        );
+      }
 
       if (resolved) {
         const resolvedRoot = isBuiltin(resolved) ? null : new URL("./", resolved).href;
