@@ -21,6 +21,5 @@ ignore:
   - packages/plugin-babel/node_modules
   - packages/plugin-graphql/node_modules
   - packages/plugin-postcss/node_modules
-  - packages/plugin-typescript/node_modules
   - packages/cli/test/cases/build.default.workspace-special-characters/src/pages
   - packages/cli/test/cases/build.default.spaces/src/assets/Night Owl.json
