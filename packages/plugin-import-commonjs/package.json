@@ -7,6 +7,7 @@
     "url": "git+https://github.com/ProjectEvergreen/greenwood.git",
     "directory": "packages/plugin-import-commonjs"
   },
+  "private": true,
   "homepage": "https://github.com/ProjectEvergreen/greenwood/tree/master/packages/plugin-import-commonjs",
   "author": "Owen Buckley <owen@thegreenhouse.io>",
   "license": "MIT",
