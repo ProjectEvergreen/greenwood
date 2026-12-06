@@ -9,7 +9,8 @@ export default class ArtistsPage extends HTMLElement {
       <h1>List of Artists: ${artists.length}</h1>
       ${artists
         .map(
-          ({ name, imageUrl }) => `<app-card title="${name}" thumbnail="${imageUrl}"></app-card>`,
+          ({ name, imageUrl }) =>
+            `<artist-card title="${name}" thumbnail="${imageUrl}"></artist-card>`,
         )
         .join("")}
     `;
