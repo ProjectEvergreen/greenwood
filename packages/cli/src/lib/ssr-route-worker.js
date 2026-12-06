@@ -16,12 +16,12 @@ async function executeModule({
 }) {
   const parsedCompilation = JSON.parse(compilation);
 
-  if (prerender) {
+  if (prerender || parsedCompilation.config?.activeContent) {
     // Set framework state before component imports load the Content-as-Data client.
     globalThis.__GWD_BASE_PATH__ = parsedCompilation.config.basePath;
     globalThis.__CONTENT_OPTIONS__ = {
       PORT: parsedCompilation.config.devServer.port,
-      PRERENDER: "true",
+      PRERENDER: String(prerender),
     };
   }
 
