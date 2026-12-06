@@ -95,7 +95,7 @@ describe("Build Greenwood With: Deno Deploy adapter and serveStatic disabled", f
   it("returns an HTML fragment with its content type", async function () {
     const response = await requestHandler(new Request("http://localhost/api/fragment"));
     const dom = new JSDOM(await response.text());
-    const cards = dom.window.document.querySelectorAll("app-card");
+    const cards = dom.window.document.querySelectorAll("album-card");
 
     expect(response.status).to.equal(200);
     expect(response.headers.get("content-type")).to.equal("text/html");
@@ -146,7 +146,7 @@ describe("Build Greenwood With: Deno Deploy adapter and serveStatic disabled", f
       new Request("http://localhost/api/search", { method: "POST", body }),
     );
     const dom = new JSDOM(await response.text());
-    const cards = dom.window.document.querySelectorAll("app-card");
+    const cards = dom.window.document.querySelectorAll("album-card");
 
     expect(response.status).to.equal(200);
     expect(response.headers.get("content-type")).to.equal("text/html");

@@ -27,12 +27,13 @@
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Develop Greenwood With: ", function () {
   const LABEL = "Import Attributes used in API Routes and SSR Pages";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://127.0.0.1:1984";
+  let hostname;
   let runner;
 
   before(function () {
@@ -46,18 +47,8 @@ describe("Develop Greenwood With: ", function () {
     before(async function () {
       await runner.setup(outputUrl);
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "develop",
-            onStdOut: (message) => {
-              if (message.includes("Started local development server at http://localhost:1984")) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "develop");
+      this.context.hostname = hostname;
     });
 
     describe("CSS file is returned as CSS (text/css)", function () {
@@ -183,7 +174,7 @@ describe("Develop Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown([new URL(".greenwood", outputUrl), new URL("node_modules", outputUrl)]);
   });
 });

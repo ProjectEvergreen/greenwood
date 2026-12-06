@@ -27,12 +27,13 @@ import { expect } from "chai";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Deno Runtime APIs";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://127.0.0.1:8080";
+  let hostname;
   let runner;
 
   const expectedRuntimeInfo = {
@@ -53,18 +54,7 @@ describe("Serve Greenwood With: ", function () {
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "serve",
-            onStdOut: (message) => {
-              if (message.includes("Started server at http://localhost:8080")) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "serve");
     });
 
     describe("SSR route using the Deno namespace", function () {
@@ -103,7 +93,7 @@ describe("Serve Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

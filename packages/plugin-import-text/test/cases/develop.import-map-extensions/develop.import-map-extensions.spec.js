@@ -27,18 +27,18 @@
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Develop Greenwood With: ", function () {
   const LABEL = "Import Text plugin for using ESM with arbitrary files as strings";
   const cliUrl = new URL("../../../../cli/src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost";
-  const port = 1984;
+  let hostname;
   let runner;
 
   before(function () {
     this.context = {
-      hostname: `${hostname}:${port}`,
+      hostname,
     };
     runner = new Runner();
   });
@@ -47,25 +47,15 @@ describe("Develop Greenwood With: ", function () {
     before(async function () {
       await runner.setup(outputUrl);
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "develop",
-            onStdOut: (message) => {
-              if (message.includes(`Started local development server at http://localhost:1984`)) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "develop");
+      this.context.hostname = hostname;
     });
 
     describe("Develop command with importMapExtensions", function () {
       let dom;
 
       before(async function () {
-        const response = await fetch(`${hostname}:${port}`);
+        const response = await fetch(`${hostname}`);
         const html = await response.text();
 
         dom = new JSDOM(html);
@@ -105,7 +95,7 @@ describe("Develop Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown([new URL(".greenwood", outputUrl)]);
   });
 });

@@ -34,20 +34,20 @@ import fs from "node:fs";
 import { generate, parse, walk } from "css-tree";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 import { implementation } from "jsdom/lib/jsdom/living/nodes/HTMLStyleElement-impl.js";
 
 describe("Develop Greenwood With: ", function () {
   const LABEL = "Default Configuration for CSS Modules";
   const cliUrl = new URL("../../../../cli/src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost";
-  const port = 1984;
+  let hostname;
   let runner;
   let updateAStyleBlockRef;
 
   before(function () {
     this.context = {
-      hostname: `${hostname}:${port}`,
+      hostname,
     };
     runner = new Runner({ forwardParentArgs: true });
   });
@@ -61,18 +61,8 @@ describe("Develop Greenwood With: ", function () {
 
       await runner.setup(outputUrl);
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "develop",
-            onStdOut: (message) => {
-              if (message.includes(`Started local development server at http://localhost:1984`)) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "develop");
+      this.context.hostname = hostname;
     });
 
     describe("index.html with expected CSS and SSR contents", function () {
@@ -82,7 +72,7 @@ describe("Develop Greenwood With: ", function () {
       let expectedHeaderCss;
 
       before(async function () {
-        const response = await fetch(`http://127.0.0.1:${port}/`);
+        const response = await fetch(`${hostname}/`);
 
         dom = new JSDOM(await response.text());
         headerSourceCss = await fs.promises.readFile(
@@ -161,7 +151,7 @@ describe("Develop Greenwood With: ", function () {
           let contents;
 
           before(async function () {
-            const response = await fetch(`http://127.0.0.1:${port}/components/header/header.js`);
+            const response = await fetch(`${hostname}/components/header/header.js`);
 
             contents = await response.text();
             headerSourceCss = await fs.promises.readFile(
@@ -213,9 +203,7 @@ describe("Develop Greenwood With: ", function () {
           let headerModuleText;
 
           before(async function () {
-            const response = await fetch(
-              `http://127.0.0.1:${port}/components/header/header.module.css`,
-            );
+            const response = await fetch(`${hostname}/components/header/header.module.css`);
 
             headerModuleText = await response.text();
           });
@@ -252,7 +240,7 @@ describe("Develop Greenwood With: ", function () {
   after(async function () {
     implementation.prototype._updateAStyleBlock = updateAStyleBlockRef;
 
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

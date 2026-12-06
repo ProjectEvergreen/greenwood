@@ -33,18 +33,18 @@
 import { expect } from "chai";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Develop Greenwood With: ", function () {
   const LABEL = "Active Content with a hyphenated collection name";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost";
-  const port = 1988;
+  let hostname;
   let runner;
 
   before(function () {
     this.context = {
-      hostname: `${hostname}:${port}`,
+      hostname,
     };
     runner = new Runner();
   });
@@ -53,20 +53,8 @@ describe("Develop Greenwood With: ", function () {
     before(async function () {
       await runner.setup(outputUrl);
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "develop",
-            onStdOut: (message) => {
-              if (
-                message.includes(`Started local development server at http://localhost:${port}`)
-              ) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "develop");
+      this.context.hostname = hostname;
     });
 
     describe("Content Request Types", () => {
@@ -74,7 +62,7 @@ describe("Develop Greenwood With: ", function () {
         let response;
 
         before(async function () {
-          response = await fetch(`${hostname}:${port}/___graph.json`, {
+          response = await fetch(`${hostname}/___graph.json`, {
             headers: {
               "x-content-key": "collection-my-posts",
             },
@@ -92,7 +80,7 @@ describe("Develop Greenwood With: ", function () {
         let response;
 
         before(async function () {
-          response = await fetch(`${hostname}:${port}/___graph.json`, {
+          response = await fetch(`${hostname}/___graph.json`, {
             headers: {
               "x-content-key": "collection-nav",
             },
@@ -110,7 +98,7 @@ describe("Develop Greenwood With: ", function () {
         let response;
 
         before(async function () {
-          response = await fetch(`${hostname}:${port}/___graph.json`, {
+          response = await fetch(`${hostname}/___graph.json`, {
             headers: {
               "x-content-key": "route-/my-blog",
             },
@@ -127,7 +115,7 @@ describe("Develop Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

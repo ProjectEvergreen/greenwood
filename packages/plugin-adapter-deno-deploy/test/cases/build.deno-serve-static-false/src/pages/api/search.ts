@@ -7,7 +7,8 @@ export async function handler(request: Request) {
   const html = matches.length
     ? matches
         .map(
-          ({ name, imageUrl }) => `<app-card title="${name}" thumbnail="${imageUrl}"></app-card>`,
+          ({ name, imageUrl }) =>
+            `<album-card title="${name}" thumbnail="${imageUrl}"></album-card>`,
         )
         .join("")
     : "No results found.";

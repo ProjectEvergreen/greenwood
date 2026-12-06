@@ -4,7 +4,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs/promises";
-import net from "node:net";
+import { occupyPort } from "../../../../../test/server.js";
 import { Runner } from "gallinago";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 
@@ -17,11 +17,7 @@ describe("Build Greenwood With: GraphQL Port Already In Use", function () {
   let blocker;
 
   before(async function () {
-    blocker = net.createServer();
-    await new Promise((resolve, reject) => {
-      blocker.once("error", reject);
-      blocker.listen(preferredPort, resolve);
-    });
+    blocker = await occupyPort(preferredPort);
 
     await runner.setup(outputUrl);
     await runner.runCommand(cliUrl, {
