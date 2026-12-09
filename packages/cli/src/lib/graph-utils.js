@@ -13,7 +13,7 @@ function shouldStaticExport(page, config) {
 // determines whether a page should emit static HTML during the static render phase
 // page-level config takes precedence over project-level config
 function isStaticPage(page, config) {
-  return !page.isSSR || !!page.staticPaths || shouldStaticExport(page, config);
+  return !page.isSSR || !!page.staticPaths || (!page.segment && shouldStaticExport(page, config));
 }
 
 // Select SSR routes that still need request-time route bundles.
