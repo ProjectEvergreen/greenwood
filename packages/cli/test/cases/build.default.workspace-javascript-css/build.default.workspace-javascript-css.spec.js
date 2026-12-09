@@ -83,7 +83,7 @@ describe("Build Greenwood With: ", function () {
           dom.window.document.querySelectorAll("head > script:not([src])"),
         ).filter((tag) => !tag.getAttribute("data-gwd"));
 
-        expect(scriptTagInline.length).to.be.equal(5);
+        expect(scriptTagInline.length).to.be.equal(7);
       });
 
       it("should have the expected inline content from inline <script> tag one in index.html", async function () {
@@ -123,6 +123,17 @@ describe("Build Greenwood With: ", function () {
 
         expect(scriptJson.length).to.equal(1);
         expect(JSON.parse(scriptJson[0].textContent).message).to.equal("calmer than you are");
+      });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1883
+      it("should have the expected <script> tags of type application/ld+json", async function () {
+        const scriptJsonLd = Array.from(
+          dom.window.document.querySelectorAll('head > script[type="application/ld+json"]'),
+        );
+
+        expect(scriptJsonLd.length).to.equal(2);
+        expect(JSON.parse(scriptJsonLd[0].textContent)["@type"]).to.equal("Organization");
+        expect(JSON.parse(scriptJsonLd[1].textContent)[0]["@type"]).to.equal("WebSite");
       });
     });
 
