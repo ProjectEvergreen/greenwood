@@ -4,7 +4,8 @@
  *
  * User Result
  * Should generate Worker modules and route patterns for SSR and API routes under
- * the configured base path, preserving request queries, bodies, and responses.
+ * the configured base path, preserving request queries, bodies, and responses,
+ * and serve static assets under the configured base path.
  *
  * User Command
  * greenwood build
@@ -101,6 +102,52 @@ describe("Build Greenwood With: Cloudflare Adapter and Base Path", function () {
 
       expect(response.status).to.equal(404);
     }
+  });
+
+  // https://github.com/ProjectEvergreen/greenwood/issues/1908
+  describe("Static assets under the base path", function () {
+    // looks files up in public/ by exact path and redirects /index.html requests like Cloudflare does
+    const env = {
+      ASSETS: {
+        async fetch(request) {
+          const { pathname } = new URL(request.url);
+
+          if (pathname.endsWith("/index.html")) {
+            return new Response(null, {
+              status: 307,
+              headers: { Location: pathname.replace(/index\.html$/, "") },
+            });
+          }
+
+          const file = new URL(
+            `.${pathname.endsWith("/") ? `${pathname}index.html` : pathname}`,
+            publicDir,
+          );
+
+          try {
+            return new Response(await fs.readFile(file, "utf-8"));
+          } catch {
+            return new Response("Not Found", { status: 404 });
+          }
+        },
+      },
+    };
+
+    it("should serve static assets from the assets binding under the base path", async function () {
+      for (const pathname of ["/my-app", "/my-app/"]) {
+        const response = await worker.fetch(new Request(`${hostname}${pathname}`), env);
+
+        expect(response.status).to.equal(200);
+        expect(await response.text()).to.include("<h1>Static home page</h1>");
+      }
+    });
+
+    it("should keep the base path in redirects from the assets binding", async function () {
+      const response = await worker.fetch(new Request(`${hostname}/my-app/index.html`), env);
+
+      expect(response.status).to.equal(307);
+      expect(response.headers.get("Location")).to.equal("/my-app/");
+    });
   });
 
   it("should exclude server bundles from static uploads while retaining local output for SSR and API routes", async function () {
