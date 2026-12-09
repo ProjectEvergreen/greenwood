@@ -162,6 +162,13 @@ async function resolveForRelativeUrl(url, rootUrl) {
   return reducedUrl;
 }
 
+// The parser returns undefined for a missing type; missing and empty types both mean classic JavaScript.
+function isJavaScriptType(type = "") {
+  return ["", "module", "module-shim", "text/javascript", "application/javascript"].includes(
+    type.trim().toLowerCase(),
+  );
+}
+
 // Select local executable scripts for development prerendering and static optimization.
 // Greenwood's browser bootstrap scripts stay in the response and do not execute in the worker.
 function isPrerenderScript(script) {
@@ -173,10 +180,7 @@ function isPrerenderScript(script) {
     // Exclude CLI-generated state scripts by their existing identifiers.
     script.getAttribute("data-gwd") !== "base-path" &&
     script.getAttribute("id") !== "data-client-options" &&
-    // The parser returns undefined for a missing type; missing and empty types both mean classic JavaScript.
-    [undefined, "", "module", "module-shim", "text/javascript", "application/javascript"].includes(
-      script.getAttribute("type"),
-    )
+    isJavaScriptType(script.getAttribute("type"))
   );
 }
 
@@ -196,7 +200,7 @@ async function getScriptResources(html, context, development = false) {
       (script) =>
         (isLocalLink(script.getAttribute("src")) || script.rawText) &&
         script.rawAttrs.indexOf("importmap") < 0 &&
-        script.getAttribute("type") !== "application/json" &&
+        isJavaScriptType(script.getAttribute("type")) &&
         (!development || isPrerenderScript(script)),
     ),
     async (script) => {
