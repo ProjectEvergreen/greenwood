@@ -59,6 +59,42 @@ function dedupeMergedResourceTags(tags) {
   });
 }
 
+// add the <html>, <head> and <body> tags a browser would infer for a document that omits them
+function addOptionalDocumentTags(contents) {
+  const root = parseHtml(contents.replace(/^\s*<!doctype[^>]*>/i, ""));
+  const html = root.querySelector("html");
+  const hasHead = !!root.querySelector("head");
+  const hasBody = !!root.querySelector("body");
+  const isDocument = html || hasHead || hasBody || /^\s*<!doctype/i.test(contents);
+
+  if (!isDocument || (hasHead && hasBody)) {
+    return contents;
+  }
+
+  const headTags = ["link", "meta", "script", "style", "title"];
+  const head = [];
+  const body = [];
+
+  for (const node of (html ?? root).childNodes) {
+    const tagName = node.rawTagName?.toLowerCase();
+
+    if (tagName === "head") {
+      head.push(node.innerHTML);
+    } else if (tagName === "body") {
+      body.push(node.innerHTML);
+    } else if (
+      body.length === 0 &&
+      (headTags.includes(tagName) || node.nodeType === 8 || node.isWhitespace)
+    ) {
+      head.push(node.toString());
+    } else {
+      body.push(node.toString());
+    }
+  }
+
+  return `<html ${html?.rawAttrs ?? ""}><head>${head.join("")}</head><body>${body.join("")}</body></html>`;
+}
+
 async function mergeContentIntoLayout(
   outletType,
   parentContents,
@@ -69,7 +105,7 @@ async function mergeContentIntoLayout(
   const activeFrontmatterTitleKey = "${globalThis.page.title}";
   // keep comments, especially for SSR placeholder markers
   const parentRoot = parentContents ? parseHtml(parentContents) : null;
-  const childRoot = parseHtml(childContents);
+  const childRoot = parseHtml(addOptionalDocumentTags(childContents));
   let mergedContents = "";
 
   if ((parentContents && !valid(parentContents)) || (childContents && !valid(childContents))) {
