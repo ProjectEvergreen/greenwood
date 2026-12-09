@@ -28,9 +28,24 @@ class DevProxyResource {
         ? `${entry[1]}${pathname.replace(basePath, "")}`
         : acc;
     }, pathname);
+    const headers = new Headers(request.headers);
+
+    // fetch rejects or recomputes these for the outgoing request
+    [
+      "connection",
+      "content-length",
+      "expect",
+      "host",
+      "keep-alive",
+      "transfer-encoding",
+      "upgrade",
+    ].forEach((header) => headers.delete(header));
+
     const requestProxied = new Request(`${proxyBaseUrl}${url.search}`, {
       method: request.method,
-      headers: request.header,
+      headers,
+      body: request.body,
+      duplex: "half",
     });
     const response = await fetch(requestProxied);
     const filteredResponseHeaders = new Headers();
@@ -43,7 +58,11 @@ class DevProxyResource {
       }
     });
 
-    return new Response(response.body, { headers: filteredResponseHeaders });
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: filteredResponseHeaders,
+    });
   }
 }
 

@@ -341,7 +341,13 @@ async function getStaticServer(compilation, composable) {
           .provider(compilation);
 
         if (await proxyPlugin.shouldServe(url, request)) {
-          const response = await proxyPlugin.serve(url, request);
+          const body = ["GET", "HEAD"].includes(ctx.request.method)
+            ? null
+            : Readable.toWeb(ctx.req);
+          const response = await proxyPlugin.serve(
+            url,
+            new Request(request, { body, duplex: "half" }),
+          );
 
           ctx.body = Readable.from(response.body);
           ctx.status = response.status;
@@ -349,6 +355,8 @@ async function getStaticServer(compilation, composable) {
             ctx.set(key, value);
           });
           ctx.message = response.statusText;
+
+          return;
         }
       }
     } catch (e) {
