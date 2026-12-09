@@ -134,7 +134,8 @@ function mergeResponse(destination, source) {
 // https://github.com/rollup/rollup/issues/3779
 function normalizePathnameForWindows(url) {
   const windowsDriveRegex = /\/[a-zA-Z]{1}:\//;
-  const { pathname = "", searchParams } = url;
+  const pathname = decodeURIComponent(url.pathname ?? "");
+  const { searchParams } = url;
   const params = searchParams.size > 0 ? `?${searchParams.toString()}` : "";
 
   if (windowsDriveRegex.test(pathname)) {
