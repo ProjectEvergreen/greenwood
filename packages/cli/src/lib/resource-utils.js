@@ -235,7 +235,7 @@ async function trackResourcesForRoute(html, compilation, route) {
   const scripts = await getScriptResources(html, context);
   const styles = await asyncMap(
     Array.from(root.querySelectorAll("style")).filter(
-      (style) => !/\$/.test(style.rawText) && !/<!-- Shady DOM styles for -->/.test(style.rawText),
+      (style) => !/<!-- Shady DOM styles for -->/.test(style.rawText),
     ), // filter out Shady DOM <style> tags that happen when using puppeteer
     async (style) =>
       await modelResource(
