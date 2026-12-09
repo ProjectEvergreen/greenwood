@@ -16,13 +16,13 @@
  *   pages/
  *     api/
  *       product/
- *         [id].ts
+ *         [product-id].ts
  *     blog/
  *       [slug].ts
  *     events/
  *       [id].js # staticExport = true
  *     product/
- *       [name].js
+ *       [product-name].js
  *       special.html
  *     [json].js
  */
@@ -83,7 +83,8 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
-    describe("An SSR page with a dynamic route segment with getBody", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("An SSR page with a hyphenated dynamic route segment with getBody", function () {
       const name = "my-cool-product";
       let response;
       let dom;
@@ -189,7 +190,8 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
-    describe("An API route with a dynamic route segment", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("An API route with a hyphenated dynamic route segment", function () {
       const id = "1";
       let body;
 

@@ -16,7 +16,7 @@
  *   pages/
  *     api/
  *       product/
- *         [id].js
+ *         [product-id].js
  *     artists/
  *       [name].js # uses getStaticPaths
  *     blog/
@@ -81,8 +81,8 @@ describe("Build Greenwood With: ", function () {
               dest: "/blog/[slug]",
             },
             {
-              src: "/api/product/(?<id>[^/]+)",
-              dest: "/api/product/[id]",
+              src: "/api/product/(?<product_id>[^/]+)",
+              dest: "/api/product/[product-id]",
             },
           ],
         });
@@ -200,10 +200,13 @@ describe("Build Greenwood With: ", function () {
       });
     });
 
-    describe("Dynamic API Route adapter", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("Dynamic API Route adapter with a hyphenated segment name", function () {
       it("should return the expected response when the serverless adapter entry point handler is invoked", async function () {
         const handler = (
-          await import(new URL("./api/product/[id].func/index.js", vercelFunctionsOutputUrl))
+          await import(
+            new URL("./api/product/[product-id].func/index.js", vercelFunctionsOutputUrl)
+          )
         ).default;
         const param = 33;
         const response = {

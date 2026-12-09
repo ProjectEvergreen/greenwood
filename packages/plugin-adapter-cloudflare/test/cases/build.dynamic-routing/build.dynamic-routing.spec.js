@@ -24,7 +24,7 @@
  *   pages/
  *     api/
  *       product/
- *         [id].js
+ *         [product-id].js
  *         featured.js
  *     artists/
  *       [name].js # uses getStaticPaths
@@ -63,14 +63,14 @@ describe("Build Greenwood With: Cloudflare adapter and dynamic routing", functio
     for (const module of [
       "blog/[slug]/blog--slug-.route.js",
       "blog/featured/blog-featured.route.js",
-      "api/product/[id]/product--id-.js",
+      "api/product/[product-id]/product--product-id-.js",
       "api/product/featured/product-featured.js",
     ]) {
       await fs.access(new URL(module, functionsDir));
       expect(source).to.include(`./${module}`);
     }
     expect(source).to.include('pathname: "/blog/:slug"');
-    expect(source).to.include('pathname: "/api/product/:id"');
+    expect(source).to.include('pathname: "/api/product/:product_id"');
   });
 
   it("should pass path parameters to a dynamic SSR route", async function () {
@@ -97,7 +97,8 @@ describe("Build Greenwood With: Cloudflare adapter and dynamic routing", functio
     expect(await response.text()).to.include("<h1>Featured post</h1>");
   });
 
-  it("should pass path parameters to a dynamic API route", async function () {
+  // https://github.com/ProjectEvergreen/greenwood/issues/1955
+  it("should pass path parameters to a dynamic API route with a hyphenated segment name", async function () {
     const response = await worker.fetch(new Request(`${hostname}/api/product/42`));
     expect(response.status).to.equal(200);
     expect(await response.json()).to.deep.equal({ id: "42", method: "GET" });
