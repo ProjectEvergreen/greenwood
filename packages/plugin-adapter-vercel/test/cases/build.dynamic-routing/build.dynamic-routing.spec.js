@@ -21,6 +21,7 @@
  *       [name].js # uses getStaticPaths
  *     blog/
  *       [slug].js
+ *       featured.html
  *     event/
  *       title.js # has staticExport = true
  */
@@ -70,7 +71,7 @@ describe("Build Greenwood With: ", function () {
 
       it("should output the expected configuration file for the build output", function () {
         expect(configFile).to.be.equal(
-          '{"version":3,"routes":[{"src":"/blog/(?<slug>[^/]+)/","dest":"/blog/[slug]"},{"src":"/api/product/(?<id>[^/]+)","dest":"/api/product/[id]"}]}',
+          '{"version":3,"routes":[{"handle":"filesystem"},{"src":"/blog/(?<slug>[^/]+)/","dest":"/blog/[slug]"},{"src":"/api/product/(?<id>[^/]+)","dest":"/api/product/[id]"}]}',
         );
       });
 
@@ -138,6 +139,34 @@ describe("Build Greenwood With: ", function () {
         expect(headings.length).to.be.equal(1);
         expect(headings[0].textContent).to.be.equal(slug);
         expect(headers.get("content-type")).to.be.equal("text/html");
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1906
+    describe("A static page next to an SSR page with a dynamic route segment", function () {
+      let routes;
+
+      before(async function () {
+        routes = JSON.parse(
+          await fs.readFile(new URL("./config.json", vercelOutputFolder), "utf-8"),
+        ).routes;
+      });
+
+      it("should output static HTML for the static page", async function () {
+        const html = await fs.readFile(
+          new URL("./static/blog/featured/index.html", vercelOutputFolder),
+          "utf-8",
+        );
+
+        expect(html).to.contain("<h1>Static featured post</h1>");
+      });
+
+      it("should check the filesystem before applying the dynamic route rules", function () {
+        const filesystemIndex = routes.findIndex((route) => route.handle === "filesystem");
+        const blogIndex = routes.findIndex((route) => route.dest === "/blog/[slug]");
+
+        expect(filesystemIndex).to.be.greaterThan(-1);
+        expect(filesystemIndex).to.be.lessThan(blogIndex);
       });
     });
 
