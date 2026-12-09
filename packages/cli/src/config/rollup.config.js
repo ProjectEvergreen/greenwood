@@ -191,8 +191,7 @@ function greenwoodSyncPageResourceBundlesPlugin(compilation) {
         for (const bundle in bundles) {
           const facadeModuleId = (bundles[bundle].facadeModuleId || "").replace(/\\/g, "/");
 
-          // handle spaces in filenames when syncing bundles back to resources
-          if (resourceKey.replace(/%20/g, " ") === facadeModuleId) {
+          if (resourceKey === facadeModuleId) {
             const { fileName } = bundles[bundle];
             const { contents } = resource;
             const outputPath = new URL(`./${fileName}`, outputDir);
@@ -646,8 +645,7 @@ function greenwoodSyncImportAttributes(compilation) {
           if (externalizedResources.includes(ext)) {
             const hash = fileName.split(".")[fileName.split(".").length - 2];
 
-            // https://github.com/ProjectEvergreen/greenwood/issues/1679
-            if (fileName.replace(`.${hash}`, "").replace(/_20/g, "%20") === asset) {
+            if (fileName.replace(`.${hash}`, "") === asset) {
               unbundledAssetsRefMapper[asset].importers.forEach((importer, idx) => {
                 let contents = fs.readFileSync(
                   new URL(`./${importer}`, compilation.context.outputDir),
@@ -722,7 +720,7 @@ const getRollupConfigForBrowserScripts = async (compilation) => {
   const { outputDir } = compilation.context;
   const input = [...compilation.resources.values()]
     .filter((resource) => resource.type === "script")
-    .map((resource) => normalizePathnameForWindows(resource.sourcePathURL).replace(/%20/g, " "));
+    .map((resource) => normalizePathnameForWindows(resource.sourcePathURL));
   const minify = compilation.config.optimization !== "none" ? [terser()] : [];
   const customRollupPlugins = compilation.config.plugins
     .filter((plugin) => {
