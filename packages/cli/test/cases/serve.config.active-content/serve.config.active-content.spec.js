@@ -3,7 +3,8 @@
  * Run Greenwood serve command for a production build using various content as data APIs.
  *
  * User Result
- * Should start the production server with the expected prerendered output using custom elements.
+ * Should serve prerendered custom elements and a dynamic layout that queries active content
+ * after the build-time content server falls back from an occupied port.
  *
  * User Command
  * greenwood serve
@@ -11,7 +12,8 @@
  * User Config
  * {
  *   activeContent: true,
- *   prerender: true
+ *   prerender: true,
+ *   devServer: { port: 1990 }
  * }
  *
  * User Workspace
@@ -20,6 +22,8 @@
  *    blog-posts-lists.js
  *    header.js
  *    toc.js
+ *   layouts/
+ *     active-content.js
  *   pages/
  *     blog/
  *       first-post.html
@@ -33,6 +37,7 @@
 
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
+import net from "node:net";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
@@ -43,6 +48,8 @@ describe("Serve Greenwood With: ", function () {
   const outputUrl = new URL("./", import.meta.url);
   const hostname = "http://localhost:8080";
   let runner;
+  let blocker;
+  let buildOutput = "";
 
   before(function () {
     this.context = {
@@ -53,8 +60,23 @@ describe("Serve Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
+      blocker = net.createServer();
+
+      await new Promise((resolve, reject) => {
+        blocker.once("error", reject);
+        blocker.listen(1990, resolve);
+      });
+
       await runner.setup(outputUrl);
-      await runner.runCommand(cliUrl, { args: "build" });
+      await runner.runCommand(cliUrl, {
+        args: "build",
+        onStdOut: (message) => {
+          buildOutput += message;
+        },
+        onStdErr: (message) => {
+          buildOutput += message;
+        },
+      });
 
       await new Promise((resolve, reject) => {
         runner
@@ -79,6 +101,18 @@ describe("Serve Greenwood With: ", function () {
         const response = await fetch(`${hostname}/`);
 
         dom = new JSDOM(await response.text());
+      });
+
+      it("should fall back from the occupied active-content port", function () {
+        expect(buildOutput).to.match(
+          /Active content port 1990 is already in use, using next available port of \d+ instead/,
+        );
+      });
+
+      it("should render data-client content in a dynamic layout using the fallback port", function () {
+        const count = dom.window.document.querySelector("#layout-content-count");
+
+        expect(count.textContent).to.equal("Pages from layout: 7");
       });
 
       it("should not have a <script> tag of type importmap", function () {
@@ -207,6 +241,9 @@ describe("Serve Greenwood With: ", function () {
 
   after(async function () {
     await runner.stopCommand();
+    if (blocker?.listening) {
+      await new Promise((resolve) => blocker.close(resolve));
+    }
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

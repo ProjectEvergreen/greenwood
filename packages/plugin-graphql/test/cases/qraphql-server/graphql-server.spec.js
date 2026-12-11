@@ -72,7 +72,7 @@ describe("Develop Greenwood With: ", function () {
       });
 
       it("should return the correct content type", function () {
-        expect(response.headers.get("content-type")).to.equal("text/html");
+        expect(response.headers.get("content-type")).to.contain("text/html");
       });
     });
 

@@ -1,6 +1,6 @@
 /*
  * Use Case
- * Run Greenwood develop with the GraphQL plugin when its default port is already in use.
+ * Run Greenwood develop with the GraphQL plugin when its default port and the following port are already in use.
  *
  * User Result
  * Should start GraphQL on the next available port and expose that port to browser clients.
@@ -20,7 +20,7 @@ describe("Develop Greenwood With: ", function () {
   let devServerUrl;
   let selectedPort;
   let runner;
-  let blocker;
+  const blockers = [];
 
   before(function () {
     runner = new Runner();
@@ -28,11 +28,16 @@ describe("Develop Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
-      blocker = net.createServer();
-      await new Promise((resolve, reject) => {
-        blocker.once("error", reject);
-        blocker.listen(preferredPort, resolve);
-      });
+      for (const port of [preferredPort, preferredPort + 1]) {
+        const blocker = net.createServer();
+
+        blockers.push(blocker);
+
+        await new Promise((resolve, reject) => {
+          blocker.once("error", reject);
+          blocker.listen(port, resolve);
+        });
+      }
 
       await runner.setup(outputUrl);
 
@@ -74,9 +79,9 @@ describe("Develop Greenwood With: ", function () {
       });
     });
 
-    it("should select a port above the occupied default port", function () {
-      // Earlier tests may have used 4001, so the next available port is not necessarily 4001.
-      expect(selectedPort).to.be.greaterThan(preferredPort);
+    it("should skip both occupied GraphQL ports", function () {
+      expect(blockers.every((blocker) => blocker.listening)).to.equal(true);
+      expect(selectedPort).to.be.greaterThan(preferredPort + 1);
     });
 
     it("should expose the selected port to browser clients", async function () {
@@ -93,7 +98,7 @@ describe("Develop Greenwood With: ", function () {
         body: JSON.stringify({
           operationName: null,
           variables: {},
-          query: "{ graph { label } }",
+          query: "{ graph { route } }",
         }),
         headers: {
           "content-type": "application/json",
@@ -102,7 +107,8 @@ describe("Develop Greenwood With: ", function () {
       const data = await response.json();
 
       expect(response.status).to.equal(200);
-      expect(data.data.graph).to.not.be.undefined;
+      expect(data.errors).to.be.undefined;
+      expect(data.data.graph).to.deep.equal([{ route: "/" }]);
     });
   });
 
@@ -110,8 +116,10 @@ describe("Develop Greenwood With: ", function () {
     if (runner.childProcess?.exitCode === null && runner.childProcess?.signalCode === null) {
       await runner.stopCommand();
     }
-    if (blocker?.listening) {
-      await new Promise((resolve) => blocker.close(resolve));
+    for (const blocker of blockers) {
+      if (blocker.listening) {
+        await new Promise((resolve) => blocker.close(resolve));
+      }
     }
     await runner.teardown([new URL(".greenwood", outputUrl)]);
   });
