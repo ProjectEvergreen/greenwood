@@ -18,6 +18,7 @@
  */
 import { expect } from "chai";
 import { Runner } from "gallinago";
+import { parse } from "acorn";
 
 describe("Develop Greenwood With: ", function () {
   const LABEL = "TypeScript support for resolving .ts files";
@@ -74,7 +75,12 @@ describe("Develop Greenwood With: ", function () {
       });
 
       it("should return an ECMAScript module", function () {
-        expect(data.trim().indexOf("const user")).to.equal(0);
+        const { body } = parse(data, { ecmaVersion: "latest", sourceType: "module" });
+        const statement = body.find((node) => node.type !== "EmptyStatement");
+
+        expect(statement.type).to.equal("VariableDeclaration");
+        expect(statement.kind).to.equal("const");
+        expect(statement.declarations[0].id.name).to.equal("user");
       });
     });
   });

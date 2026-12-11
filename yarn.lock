@@ -5843,10 +5843,10 @@ all-node-versions@^11.3.0:
     semver "^7.3.7"
     write-file-atomic "^4.0.1"
 
-amaro@^1.3.0:
-  version "1.3.0"
-  resolved "https://registry.yarnpkg.com/amaro/-/amaro-1.3.0.tgz#3aff2af94e69a67986e9c7361298328e707352ae"
-  integrity sha512-AuQra8VNxiToMaXpQWLEeDZZqo13unyNvKq81VhdtIh0cO9ZE+fElw+rpwrdVwjzomaqB40bin8ycHmoLlhvoQ==
+amaro@^2.0.0:
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/amaro/-/amaro-2.0.0.tgz#ab9a27a047fe691daa20387a5e723bdb6a351f3a"
+  integrity sha512-e5brHlws6o+mVA4AOIksq04qNPJyW5ermRa+mF+3gURfSEPRSbr/2DBi4v97SKUPUtIXbeu/G0RWLx+jZ5CePQ==
 
 ansi-align@^3.0.1:
   version "3.0.1"
@@ -16141,15 +16141,7 @@ protocols@^2.0.0, protocols@^2.0.1:
   resolved "https://registry.yarnpkg.com/protocols/-/protocols-2.0.2.tgz#822e8fcdcb3df5356538b3e91bfd890b067fd0a4"
   integrity sha512-hHVTzba3wboROl0/aWRRG9dMytgH6ow//STBZh43l/wQgmMhYhOFi0EHWAPtoCz9IAUymsyP0TSBHkhgMEGNnQ==
 
-proxy-addr@^2.0.7, proxy-addr@~2.0.7:
-  version "2.0.8"
-  resolved "https://registry.yarnpkg.com/proxy-addr/-/proxy-addr-2.0.8.tgz#624e760fd8ab06b1b8320c2f8506d4422cf8e932"
-  integrity sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==
-  dependencies:
-    forwarded "0.2.0"
-    ipaddr.js "1.9.1"
-
-proxy-addr@^2.0.8:
+proxy-addr@^2.0.7, proxy-addr@^2.0.8, proxy-addr@~2.0.7:
   version "2.0.8"
   resolved "https://registry.yarnpkg.com/proxy-addr/-/proxy-addr-2.0.8.tgz#624e760fd8ab06b1b8320c2f8506d4422cf8e932"
   integrity sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==
