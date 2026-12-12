@@ -6,6 +6,7 @@ import { listenOnAvailablePort } from "../lib/server-utils.js";
 
 const runProdServer = async (compilation) => {
   const { basePath, port: preferredPort } = compilation.config;
+  const postfixSlash = basePath === "" ? "" : "/";
   const hasApisDir = await checkResourceExists(compilation.context.apisDir);
   const hasDynamicRoutes = getDynamicPages(compilation).length > 0;
   const server = hasDynamicRoutes || hasApisDir ? getHybridServer : getStaticServer;
@@ -22,7 +23,7 @@ const runProdServer = async (compilation) => {
     );
   }
 
-  console.info(`Started server at http://localhost:${port}${basePath}`);
+  console.info(`Started server at http://localhost:${port}${basePath}${postfixSlash}`);
 
   // we intentionally _don't_ want this promise to resolve to keep the server "hanging" for production
   return new Promise(() => {});

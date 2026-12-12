@@ -45,6 +45,7 @@ describe("Develop Greenwood With: ", function () {
   const port = 1984;
   const basePath = "/my-path";
   let runner;
+  let startupUrl;
 
   before(function () {
     this.context = {
@@ -58,17 +59,29 @@ describe("Develop Greenwood With: ", function () {
       await runner.setup(outputUrl);
 
       await new Promise((resolve, reject) => {
+        let output = "";
+
         runner
           .runCommand(cliUrl, {
             args: "develop",
             onStdOut: (message) => {
-              if (message.includes(`Started local development server at http://localhost:1984`)) {
+              output += message;
+              const ready = output.match(
+                /Started local development server at (http:\/\/localhost:\d+\S*)\r?\n/,
+              );
+
+              if (ready) {
+                startupUrl = ready[1];
                 resolve();
               }
             },
           })
           .catch(reject);
       });
+    });
+
+    it("should log a startup URL with a trailing forward slash after the basePath", function () {
+      expect(new URL(startupUrl).pathname).to.equal(`${basePath}/`);
     });
 
     describe("Develop command specific HTML behaviors", function () {

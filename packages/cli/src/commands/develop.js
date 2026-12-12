@@ -4,6 +4,7 @@ import { listenOnAvailablePort } from "../lib/server-utils.js";
 
 const runDevServer = async (compilation) => {
   const { basePath, devServer } = compilation.config;
+  const postfixSlash = basePath === "" ? "" : "/";
   const preferredPort = devServer.port;
   const app = await getDevServer(compilation);
   const server = http.createServer(app.callback());
@@ -28,7 +29,9 @@ const runDevServer = async (compilation) => {
 
   await Promise.all(servers.map((server) => server.start()));
 
-  console.info(`Started local development server at http://localhost:${port}${basePath}`);
+  console.info(
+    `Started local development server at http://localhost:${port}${basePath}${postfixSlash}`,
+  );
 
   // we intentionally _don't_ want this promise to resolve to keep the servers "hanging" for development
   return new Promise(() => {});
