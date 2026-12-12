@@ -55,6 +55,7 @@ describe("Serve Greenwood With: ", function () {
   const basePath = "/my-path";
   const jsHash = "eCbOYUm_";
   let runner;
+  let startupUrl;
 
   before(function () {
     this.context = {
@@ -69,17 +70,27 @@ describe("Serve Greenwood With: ", function () {
       await runner.runCommand(cliUrl, { args: "build" });
 
       await new Promise((resolve, reject) => {
+        let output = "";
+
         runner
           .runCommand(cliUrl, {
             args: "serve",
             onStdOut: (message) => {
-              if (message.includes("Started server at http://localhost:8080")) {
+              output += message;
+              const ready = output.match(/Started server at (http:\/\/localhost:\d+\S*)\r?\n/);
+
+              if (ready) {
+                startupUrl = ready[1];
                 resolve();
               }
             },
           })
           .catch(reject);
       });
+    });
+
+    it("should log a startup URL with a trailing forward slash after the basePath", function () {
+      expect(new URL(startupUrl).pathname).to.equal(`${basePath}/`);
     });
 
     describe("Serve command specific HTML behaviors", function () {
