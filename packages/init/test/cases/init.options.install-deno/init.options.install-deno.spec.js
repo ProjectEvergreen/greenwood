@@ -64,7 +64,7 @@ describe("Initialize a new Greenwood project: ", function () {
       const baseCommand = "deno run --allow-read --allow-sys --allow-env --allow-write --allow-ffi";
 
       expect(scripts.dev).to.equal(
-        "deno run --allow-read --allow-sys --allow-env --allow-write --allow-net npm:@greenwood/cli develop",
+        "deno run --allow-read --allow-sys --allow-env --allow-write --allow-net --deny-ffi npm:@greenwood/cli develop",
       );
       expect(scripts.start).to.equal(scripts.dev);
       expect(scripts.build).to.equal(`${baseCommand} npm:@greenwood/cli build`);

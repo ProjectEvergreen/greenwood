@@ -46,10 +46,14 @@ function setupPackageJson(outputDirUrl, { name, version, packageManager }) {
               return [name, script];
             }
 
+            // Build needs FFI to load Rollup's native binding during bundling.
+            // Dev needs network access for HTTP/live reload, but denies FFI to avoid macOS permission prompts for optional fsevents.
+            // Chokidar falls back to polling when the native watcher cannot load.
+            // https://docs.deno.com/runtime/reference/permissions/#ffi-foreign-function-interface
             const permissions =
               command === "build"
                 ? "--allow-read --allow-sys --allow-env --allow-write --allow-ffi"
-                : "--allow-read --allow-sys --allow-env --allow-write --allow-net";
+                : "--allow-read --allow-sys --allow-env --allow-write --allow-net --deny-ffi";
 
             return [name, `deno run ${permissions} npm:@greenwood/cli ${command}`];
           }),
