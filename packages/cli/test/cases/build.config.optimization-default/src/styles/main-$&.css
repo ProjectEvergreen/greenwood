@@ -189,6 +189,50 @@ h2 {
   }
 }
 
+@media (min-width: 30em) and (max-width: 60em) {
+  .card {
+    padding: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion) {
+  .card {
+    animation: none;
+  }
+}
+
+@media not all and (monochrome) {
+  .card {
+    color: black;
+  }
+}
+
+@media (width >= 600px) {
+  .card {
+    margin: 1rem;
+  }
+}
+
+@media (min-resolution: 2dppx), (-webkit-min-device-pixel-ratio: 2) {
+  .card {
+    border-width: 0.5px;
+  }
+}
+
+@container card (width > 400px) {
+  .card {
+    display: flex;
+  }
+}
+
+@supports (display: grid) and (gap: 1rem) {
+  .card {
+    display: grid;
+  }
+}
+
+@layer base, components;
+
 @view-transition {
   navigation: auto;
 }
