@@ -409,6 +409,33 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
+    // https://github.com/ProjectEvergreen/greenwood/issues/1887
+    describe("Serve command with HTML route response using LitElement as a default export for a dynamic route with params on repeat requests", function () {
+      const productIds = [1, 2];
+      const responses = [];
+
+      before(async function () {
+        for (const productId of productIds) {
+          const response = await fetch(`${hostname}/product/${productId}/`);
+
+          responses.push({ status: response.status, html: await response.text() });
+        }
+      });
+
+      it("should return a 200 status for every request", function () {
+        expect(responses.map((response) => response.status)).to.deep.equal([200, 200]);
+      });
+
+      it("should have the expected product id text in the <body> for every request", function () {
+        responses.forEach((response, idx) => {
+          const paragraph = new JSDOM(response.html).window.document.querySelectorAll("p");
+
+          expect(paragraph.length).to.equal(1);
+          expect(paragraph[0].textContent).to.equal(`Product ID: ${productIds[idx]}`);
+        });
+      });
+    });
+
     describe("Serve command with HTML route response using getBody a dynamic route with params", function () {
       const artistName = "Analog";
       let artistDetailsResponse = {};
