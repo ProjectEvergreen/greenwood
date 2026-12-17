@@ -15,6 +15,8 @@
  *
  * User Workspace
  * src/
+ *   layouts/
+ *     test.html
  *   pages/
  *     about.html
  *     artists.js
