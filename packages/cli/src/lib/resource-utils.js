@@ -228,7 +228,6 @@ async function trackResourcesForRoute(html, compilation, route) {
     blockTextElements: {
       script: true,
       style: true,
-      noscript: false,
       pre: false,
     },
   });
