@@ -24,7 +24,7 @@
  *       greeting.js
  */
 import { expect } from "chai";
-import fs from "node:fs/promises";
+import fs from "node:fs";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 
@@ -49,7 +49,7 @@ describe("Build Greenwood With: ", function () {
       await runner.runCommand(cliUrl, { args: "build" });
 
       const manifest = JSON.parse(
-        await fs.readFile(new URL("./manifest.json", this.context.publicDir), "utf-8"),
+        await fs.promises.readFile(new URL("./manifest.json", this.context.publicDir), "utf-8"),
       );
 
       apis = new Map(manifest.apis.value);
@@ -70,6 +70,21 @@ describe("Build Greenwood With: ", function () {
 
         expect(api.assets).to.have.lengthOf(1);
         expect(api.assets[0]).to.match(/\/public\/api\/greeting\..*\.js$/);
+      });
+
+      it("should have the outputHref of every API route exist in the output directory", function () {
+        apis.forEach((api) => {
+          expect(fs.existsSync(new URL(api.outputHref))).to.equal(true);
+        });
+      });
+
+      it("should have the assets of every API route exist in the output directory", function () {
+        const assets = [...apis.values()].flatMap((api) => api.assets ?? []);
+
+        expect(assets).to.have.lengthOf(1);
+        assets.forEach((asset) => {
+          expect(fs.existsSync(new URL(asset))).to.equal(true);
+        });
       });
     });
   });
