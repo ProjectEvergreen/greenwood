@@ -53,7 +53,6 @@ describe("Serve Greenwood With: ", function () {
   const publicUrl = new URL("public/", outputUrl);
   const hostname = "http://127.0.0.1:8080";
   const basePath = "/my-path";
-  const jsHash = "eCbOYUm_";
   let runner;
   let startupUrl;
 
@@ -206,12 +205,18 @@ describe("Serve Greenwood With: ", function () {
     });
 
     describe("Serve command specific JavaScript behaviors for user authored custom element", function () {
+      let scripts;
       let response = {};
       let body = "";
 
       before(async function () {
-        response = await fetch(`${hostname}${basePath}/card.${jsHash}.js`);
+        scripts = await Array.fromAsync(fs.promises.glob("card.*.js", { cwd: publicUrl }));
+        response = await fetch(`${hostname}${basePath}/${scripts[0]}`);
         body = await response.clone().text();
+      });
+
+      it("should emit exactly one card.js bundle", function () {
+        expect(scripts).to.have.lengthOf(1);
       });
 
       it("should return a 200 status", function (done) {

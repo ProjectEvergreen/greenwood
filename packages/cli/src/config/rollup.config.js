@@ -63,35 +63,39 @@ function greenwoodResourceLoader(compilation, browser = false) {
 
   return {
     name: "greenwood-resource-loader",
-    async resolveId(id, importer, options) {
+    async resolveId(id, importer, { attributes, custom, isEntry, importerRawId }) {
       if (isRollupVirtualModule(id) || isRollupVirtualModule(importer)) {
         return null;
       }
 
+      // Keep the full importer ID for Rollup, but use its path without encoded import attributes for file URLs.
+      const resolveOptions = { attributes, custom, isEntry, skipSelf: true };
+
       // Runtime imports use file URLs on Windows, convert them only when Rollup resolves them.
       if (id.startsWith("file:")) {
-        return this.resolve(fileUrlToModulePath(id), importer, { ...options, skipSelf: true });
+        return this.resolve(fileUrlToModulePath(id), importer, resolveOptions);
       }
 
       const { userWorkspace, scratchDir } = compilation.context;
-      const importerUrl = new URL(`file://${importer ?? ""}`);
+      const importerUrl = new URL(`file://${importerRawId ?? ""}`);
       const isUserWorkspaceImporter = importerUrl?.pathname?.startsWith(userWorkspace.pathname);
       const isScratchDirImporter = importerUrl?.pathname?.startsWith(scratchDir.pathname);
 
       // Rollup's Node resolver still rejects #/ aliases.
       // Resolve this syntax with our Node-compatible resolver, then let Rollup load and bundle the resulting file.
       if (id.startsWith("#/") && importer) {
-        return this.resolve(fileUrlToModulePath(resolve(id, importerUrl)), importer, {
-          ...options,
-          skipSelf: true,
-        });
+        return this.resolve(
+          fileUrlToModulePath(resolve(id, importerUrl)),
+          importer,
+          resolveOptions,
+        );
       }
 
       // check for relative paths and resolve them to the user's workspace or Greenwood's scratch dir
       // like when bundling inline <script> tags with relative paths
       if (id.startsWith(".") && (isUserWorkspaceImporter || isScratchDirImporter)) {
         const normalizedIdImporterUrl = new URL(id, importerUrl);
-        const type = options.attributes?.type ?? "";
+        const type = attributes?.type ?? "";
         // if we are polyfilling import attributes for the browser we will want Rollup to bundles these as JS files
         // instead of externalizing as their native content-type
         const shouldPolyfill = browser && (importAttributes || []).includes(type);
@@ -116,12 +120,12 @@ function greenwoodResourceLoader(compilation, browser = false) {
         }
       }
     },
-    async load(id) {
+    async load(id, { rawId }) {
       if (isRollupVirtualModule(id)) {
         return null;
       }
 
-      let idUrl = new URL(`file://${id}`);
+      let idUrl = new URL(`file://${rawId}`);
       const { pathname } = idUrl;
       const extension = pathname.split(".").pop();
       const headers = {
@@ -189,10 +193,10 @@ function greenwoodSyncPageResourceBundlesPlugin(compilation) {
         const resourceKey = normalizePathnameForWindows(resource.sourcePathURL);
 
         for (const bundle in bundles) {
-          const facadeModuleId = (bundles[bundle].facadeModuleId || "").replace(/\\/g, "/");
+          const facadeModuleRawId = (bundles[bundle].facadeModuleRawId || "").replace(/\\/g, "/");
 
           // handle spaces in filenames when syncing bundles back to resources
-          if (resourceKey.replace(/%20/g, " ") === facadeModuleId) {
+          if (resourceKey.replace(/%20/g, " ") === facadeModuleRawId) {
             const { fileName } = bundles[bundle];
             const { contents } = resource;
             const outputPath = new URL(`./${fileName}`, outputDir);
@@ -220,9 +224,9 @@ function greenwoodSyncSsrEntryPointsOutputPaths(compilation) {
       // map rollup bundle names back to original SSR pages for syncing input <> output bundle names
       Object.keys(bundle).forEach((key) => {
         if (bundle[key].exports?.find((exp) => exp === "handler")) {
-          const ext = bundle[key].facadeModuleId.split(".").pop();
-          // account for windows pathname shenanigans by "casting" facadeModuleId to a URL first
-          const route = new URL(`file://${bundle[key].facadeModuleId}`).pathname
+          const ext = bundle[key].facadeModuleRawId.split(".").pop();
+          // account for windows pathname shenanigans by "casting" facadeModuleRawId to a URL first
+          const route = new URL(`file://${bundle[key].facadeModuleRawId}`).pathname
             .replace(scratchDir.pathname, `${basePath}/`)
             .replace(`.${ext}`, "/")
             .replace("/index/", "/");
@@ -263,8 +267,8 @@ function greenwoodSyncApiRoutesOutputPath(compilation) {
       // map rollup bundle names back to original API routes for syncing input <> output bundle names in the manifest
       Object.keys(bundle).forEach((key) => {
         if (bundle[key].exports?.find((exp) => exp === "handler")) {
-          const ext = bundle[key].facadeModuleId.split(".").pop();
-          const relativeFacade = new URL(`file://${bundle[key].facadeModuleId}`).pathname
+          const ext = bundle[key].facadeModuleRawId.split(".").pop();
+          const relativeFacade = new URL(`file://${bundle[key].facadeModuleRawId}`).pathname
             .replace(apisDir.pathname, `${basePath}/`)
             .replace(`.${ext}`, "");
           const route = `/api${relativeFacade}`;
@@ -312,7 +316,7 @@ function greenwoodImportMetaUrl(compilation) {
   return {
     name: "greenwood-import-meta-url",
 
-    async transform(code, id) {
+    async transform(code, id, { rawId }) {
       if (isRollupVirtualModule(id)) {
         return null;
       }
@@ -331,9 +335,9 @@ function greenwoodImportMetaUrl(compilation) {
         .map((plugin) => {
           return plugin.provider(compilation);
         });
-      const idAssetName = path.basename(id);
-      const normalizedId = id.replace(/\\\\/g, "/").replace(/\\/g, "/"); // windows shenanigans...
-      let idUrl = new URL(`file://${id}`);
+      const idAssetName = path.basename(rawId);
+      const normalizedId = rawId.replace(/\\\\/g, "/").replace(/\\/g, "/"); // windows shenanigans...
+      let idUrl = new URL(`file://${rawId}`);
       const headers = {
         Accept: "text/javascript",
       };
@@ -391,7 +395,7 @@ function greenwoodImportMetaUrl(compilation) {
       walk.simple(ast, {
         NewExpression(node) {
           if (isNewUrlImportMetaUrl(node)) {
-            const absoluteScriptDir = path.dirname(id);
+            const absoluteScriptDir = path.dirname(rawId);
             const relativeAssetPath = getMetaImportPath(node);
             const absoluteAssetPath = path.resolve(absoluteScriptDir, relativeAssetPath);
 
@@ -495,7 +499,7 @@ function greenwoodImportMetaUrl(compilation) {
 
               assets.forEach((asset, idx) => {
                 // more windows shenanigans...)
-                if (asset.indexOf(bundles[reference]?.facadeModuleId?.replace(/\\/g, "/"))) {
+                if (asset.indexOf(bundles[reference]?.facadeModuleRawId?.replace(/\\/g, "/"))) {
                   assetIdx = idx;
                 }
               });
@@ -743,9 +747,6 @@ const getRollupConfigForBrowserScripts = async (compilation) => {
         chunkFileNames: "[name].[hash].js",
         assetFileNames: "[name].[hash].[ext]",
         sourcemap: true,
-        // force import attributes (`with`) until Rollup properly emits import attributes by default (currently uses `assert`)
-        // https://github.com/rollup/rollup/issues/5685#issuecomment-2379581091
-        importAttributesKey: "with",
       },
       plugins: [
         greenwoodResourceLoader(compilation, true),
@@ -803,9 +804,6 @@ const getRollupConfigForApiRoutes = async (compilation) => {
           dir: `${normalizePathnameForWindows(outputDir)}/api`,
           entryFileNames: `${id}.js`,
           chunkFileNames: `${id}.[hash].js`,
-          // force import attributes (`with`) until Rollup properly emits import attributes by default (currently uses `assert`)
-          // https://github.com/rollup/rollup/issues/5685#issuecomment-2379581091
-          importAttributesKey: "with",
         },
         plugins: [
           greenwoodResourceLoader(compilation),
@@ -847,9 +845,6 @@ const getRollupConfigForSsrPages = async (compilation, inputs) => {
         dir: normalizePathnameForWindows(outputDir),
         entryFileNames: `${id}.route.js`,
         chunkFileNames: `${id}.route.chunk.[hash].js`,
-        // force import attributes (`with`) until Rollup properly emits import attributes by default (currently uses `assert`)
-        // https://github.com/rollup/rollup/issues/5685#issuecomment-2379581091
-        importAttributesKey: "with",
       },
       plugins: [
         greenwoodResourceLoader(compilation),

@@ -1,4 +1,4 @@
-import './my-other-custom-file.foo';
+import './my-other-custom-file.foo?mode=demo' with { type: 'foo' };
 
 const node = document.createElement('h6');
 const textnode = document.createTextNode('hello from my-custom-file.foo');
