@@ -65,7 +65,7 @@ function setupPackageJson(outputDirUrl, { name, version, packageManager }) {
     "@greenwood/cli": `~${version}`,
     // pre-install @rollup/wasm-node for Deno users
     // https://github.com/ProjectEvergreen/greenwood/discussions/1810
-    ...(packageManager === "deno" ? { "@rollup/wasm-node": "^4.59.0" } : {}),
+    ...(packageManager === "deno" ? { "@rollup/wasm-node": "^5.0.0" } : {}),
     ...(pkgJson.devDependencies ?? {}),
   };
 
