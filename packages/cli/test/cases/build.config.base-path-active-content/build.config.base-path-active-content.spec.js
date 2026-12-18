@@ -5,6 +5,7 @@
  * User Result
  * Should generate a Greenwood build where the bundled data client fetches graph.json prefixed
  * with the configured base path, instead of from the root of the domain.
+ * A linked stylesheet imported from JavaScript should use the same base path in both files.
  * https://github.com/ProjectEvergreen/greenwood/issues/1738
  *
  * User Command
@@ -18,6 +19,7 @@
  *
  * User Workspace
  * src/
+ *   global.css
  *   components/
  *     header.js
  *   pages/
@@ -47,9 +49,12 @@ describe("Build Greenwood With: ", function () {
   });
 
   describe(LABEL, function () {
+    let dom;
+
     before(async function () {
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
+      dom = await JSDOM.fromFile(fileURLToPath(new URL("index.html", this.context.publicDir)));
     });
 
     runSmokeTest(["public", "index"], LABEL);
@@ -61,12 +66,6 @@ describe("Build Greenwood With: ", function () {
     });
 
     describe("Index page <script> tag setup for base path and active content", function () {
-      let dom;
-
-      before(async function () {
-        dom = await JSDOM.fromFile(fileURLToPath(new URL("index.html", this.context.publicDir)));
-      });
-
       it("should have a <script> tag for tracking base path configuration", function () {
         const basePathScript = Array.from(
           dom.window.document.querySelectorAll("head > script"),
@@ -88,13 +87,23 @@ describe("Build Greenwood With: ", function () {
       });
     });
 
-    describe("Bundled data client fetching of graph.json", function () {
+    describe("Bundled header module", function () {
       let bundledClientContents;
 
       before(async function () {
         const bundledJs = await glob(fileURLToPath(new URL("header.*.js", this.context.publicDir)));
 
         bundledClientContents = fs.readFileSync(bundledJs[0], "utf-8");
+      });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1914
+      it("should import the linked stylesheet using the same base path", function () {
+        const href = dom.window.document
+          .querySelector('link[rel="stylesheet"]')
+          .getAttribute("href");
+
+        expect(href).to.match(/^\/my-path\/global\.[\w-]+\.css$/);
+        expect(bundledClientContents).to.contain(`from"${href}"with{type:"css"}`);
       });
 
       it("should resolve the base path from the injected global at runtime", function () {
