@@ -31,7 +31,7 @@
 import { expect } from "chai";
 import fs from "node:fs";
 import { JSDOM } from "jsdom";
-import { getOutputTeardownFiles } from "../../../../../test/utils.js";
+import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 
 describe("Serve Greenwood With: ", function () {
@@ -116,18 +116,23 @@ describe("Serve Greenwood With: ", function () {
     });
 
     describe("Import Attributes Polyfill Behaviors for the initiating JavaScript file (hero.js) being served and bundled", function () {
-      const jsHash = "B7j93uYq";
+      let scripts;
       let response = {};
       let text;
       let contents;
 
       before(async function () {
-        response = await fetch(`${hostname}/hero.${jsHash}.js`);
+        const publicUrl = new URL("public/", outputUrl);
+
+        scripts = await Array.fromAsync(fs.promises.glob("hero.*.js", { cwd: publicUrl }));
+        response = await fetch(`${hostname}/${scripts[0]}`);
         text = await response.clone().text();
-        contents = await fs.promises.readFile(
-          new URL(`./public/hero.${jsHash}.js`, outputUrl),
-          "utf-8",
-        );
+        contents = await fs.promises.readFile(new URL(scripts[0], publicUrl), "utf-8");
+      });
+
+      it("should emit exactly one hashed hero.js bundle", function () {
+        expect(scripts).to.have.lengthOf(1);
+        expect(scripts[0]).to.match(new RegExp(`^hero\\.${HASH_REGEX}\\.js$`));
       });
 
       it("should return the correct content type", function (done) {

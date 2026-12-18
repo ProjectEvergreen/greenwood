@@ -182,8 +182,9 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should have expected attributes on the `<script>` tag from frontmatter imports", function () {
+          const scriptSrcPattern = new RegExp(`^/frontmatter-standard\\.${HASH_REGEX}\\.js$`);
           const script = Array.from(dom.window.document.querySelectorAll("head script")).find(
-            (script) => script.getAttribute("src")?.startsWith("/frontmatter-standard.DoXOcwxl"),
+            (script) => scriptSrcPattern.test(script.getAttribute("src")),
           );
 
           expect(script.getAttribute("type")).to.equal("module");
@@ -202,9 +203,9 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should have expected attributes on the `<script>` tag from frontmatter imports", function () {
+          const scriptSrcPattern = new RegExp(`^/frontmatter-typescript\\.${HASH_REGEX}\\.js$`);
           const script = Array.from(dom.window.document.querySelectorAll("head script")).find(
-            (script) =>
-              script.getAttribute("src")?.startsWith("/frontmatter-typescript.CqVHikqT.js"),
+            (script) => scriptSrcPattern.test(script.getAttribute("src")),
           );
 
           expect(script.getAttribute("type")).to.equal("module");

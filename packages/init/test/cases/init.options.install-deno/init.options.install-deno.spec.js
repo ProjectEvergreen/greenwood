@@ -76,7 +76,7 @@ describe("Initialize a new Greenwood project: ", function () {
       const packageJsonUrl = new URL("package.json", initOutputUrl);
       const packageJsonContents = JSON.parse(fs.readFileSync(packageJsonUrl, "utf-8"));
 
-      expect(packageJsonContents.devDependencies["@rollup/wasm-node"]).to.equal("^4.59.0");
+      expect(packageJsonContents.devDependencies["@rollup/wasm-node"]).to.equal("^5.0.0");
     });
 
     it("should not generate a .npmrc file", function () {
