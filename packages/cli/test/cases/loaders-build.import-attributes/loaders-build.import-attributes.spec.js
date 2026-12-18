@@ -53,12 +53,10 @@ describe("Build Greenwood With: ", function () {
 
     describe("Custom Element Importing CSS w/ Constructable Stylesheet", function () {
       let scripts;
-      let styles;
       let dollarSignStyles;
 
       before(async function () {
         scripts = await glob.promise(fileURLToPath(new URL("public/card.*.js", outputUrl)));
-        styles = await glob.promise(fileURLToPath(new URL("public/card.*.css", outputUrl)));
         dollarSignStyles = await glob.promise(
           fileURLToPath(new URL("public/asset-927.*.css", outputUrl)),
         );
@@ -72,7 +70,7 @@ describe("Build Greenwood With: ", function () {
 
         expect(scripts.length).to.equal(1);
         expect(themes.length).to.equal(1);
-        expect(path.basename(themes[0])).to.match(/^theme-\$&\.[a-zA-Z0-9_-]+\.css$/);
+        expect(path.basename(themes[0])).to.match(new RegExp(`^theme-\\$&\\.${HASH_REGEX}\\.css$`));
         expect(scriptContents).to.contain(`/styles/${path.basename(themes[0])}`);
         expect(scriptContents).to.match(
           new RegExp(
@@ -107,11 +105,26 @@ describe("Build Greenwood With: ", function () {
         );
       });
 
-      it("should have the expected CSS output bundle for card.css", function () {
-        const styleContents = fs.readFileSync(styles[0], "utf-8");
+      // https://github.com/ProjectEvergreen/greenwood/issues/1913
+      it("should distinguish same-name stylesheets and reuse identical contents", function () {
+        const scriptContents = fs.readFileSync(scripts[0], "utf-8");
+        const imports = Array.from(
+          scriptContents.matchAll(new RegExp(`from"/(card(?:-copy)?\\.${HASH_REGEX}\\.css)"`, "g")),
+          (match) => match[1],
+        );
+        const [red, blue, copy] = imports;
 
-        expect(styles.length).to.equal(1);
-        expect(styleContents).to.equal(":host{color:red}");
+        expect(scriptContents).not.to.contain("ROLLUP_ASSET_URL_");
+        expect(imports).to.have.length(3);
+
+        expect(copy).to.equal(red);
+        expect(blue).not.to.equal(red);
+        expect(fs.readFileSync(new URL(`public/${red}`, outputUrl), "utf-8")).to.equal(
+          ":host{color:red}",
+        );
+        expect(fs.readFileSync(new URL(`public/${blue}`, outputUrl), "utf-8")).to.equal(
+          ":host{color:blue}",
+        );
       });
     });
   });

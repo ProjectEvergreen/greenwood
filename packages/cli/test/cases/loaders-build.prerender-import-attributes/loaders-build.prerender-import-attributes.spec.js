@@ -54,15 +54,10 @@ describe("Build Greenwood With: ", function () {
     runSmokeTest(["public"], LABEL);
 
     describe("Custom Element Importing CSS w/ Constructable Stylesheet", function () {
-      const cssFileHash = "EPod9YqN";
       let scripts;
-      let styles;
 
       before(async function () {
         scripts = await glob.promise(fileURLToPath(new URL("public/hero.*.js", outputUrl)));
-        styles = await glob.promise(
-          fileURLToPath(new URL(`public/hero.${cssFileHash}.css`, outputUrl)),
-        );
       });
 
       it("should have the expected import attribute for importing hero.css as a Constructable Stylesheet in the hero.js bundle", function () {
@@ -75,9 +70,12 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have the expected CSS output bundle for hero.css", function () {
-        const styleContents = fs.readFileSync(styles[0], "utf-8");
+        const scriptContents = fs.readFileSync(scripts[0], "utf-8");
+        const [, filename] = scriptContents.match(
+          new RegExp(`from"/(hero\\.${HASH_REGEX}\\.css)"`),
+        );
+        const styleContents = fs.readFileSync(new URL(`public/${filename}`, outputUrl), "utf-8");
 
-        expect(styles.length).to.equal(1);
         expect(styleContents).to.contain(":host{text-align:center;margin-bottom:40px;}");
       });
     });
