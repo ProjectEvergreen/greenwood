@@ -5,6 +5,7 @@ import {
   checkResourceExists,
   trackResourcesForRoute,
   mergeResponse,
+  parseResourceDocument,
   getScriptResources,
   isPrerenderScript,
 } from "../lib/resource-utils.js";
@@ -94,7 +95,7 @@ async function executePageScripts(compilation, workerPrerender, pool, page, html
   const ssrContents = ssrMatch ? ssrMatch[1] : null;
   let body = ssrMatch ? html.replace(ssrMatch[0], ssrPlaceholder) : html;
   const resources = development
-    ? await getScriptResources(body, compilation.context, true)
+    ? await getScriptResources(parseResourceDocument(body), compilation.context, true)
     : await trackResourcesForRoute(body, compilation, page.route);
   const scripts = resources
     .filter((resource) => resource.type === "script")
