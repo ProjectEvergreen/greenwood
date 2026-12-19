@@ -124,6 +124,28 @@ ${
       return new Response('Not Found', { status: 404 });
     }
 
+    const basePath = ${JSON.stringify(basePath)};
+
+    if (basePath && (url.pathname === basePath || url.pathname.startsWith(basePath + '/'))) {
+      url.pathname = url.pathname.slice(basePath.length) || '/';
+
+      const response = await env[${JSON.stringify(assetsBinding)}].fetch(new Request(url, request));
+      const location = response.headers.get('Location');
+
+      if (!location?.startsWith('/')) {
+        return response;
+      }
+
+      const headers = new Headers(response.headers);
+      headers.set('Location', basePath + location);
+
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    }
+
     return env[${JSON.stringify(assetsBinding)}].fetch(request);
   },
 };
