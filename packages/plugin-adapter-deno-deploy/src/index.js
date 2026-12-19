@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { getDynamicPages } from "@greenwood/cli/src/lib/graph-utils.js";
+import { getDynamicPages, getStaticPages } from "@greenwood/cli/src/lib/graph-utils.js";
 
 const ADAPTER_OUTPUT_DIR = ".deno-deploy";
 const ROUTE_WORKER_FILE = "route-worker.js";
@@ -8,6 +8,18 @@ function generateServer(compilation, serveStatic) {
   const { outputDir } = compilation.context;
   const { basePath, isolation: isolationMode } = compilation.config;
   const dynamicPages = getDynamicPages(compilation);
+  const patterns = dynamicPages
+    .filter((page) => page.segment)
+    .map(({ segment }) => new URLPattern({ pathname: `${basePath}${segment.pathname}` }));
+  const staticRoutes =
+    serveStatic && patterns.length > 0
+      ? getStaticPages(compilation)
+          .filter(
+            ({ segment, route }) =>
+              !segment && patterns.some((pattern) => pattern.test({ pathname: route })),
+          )
+          .map((page) => page.route)
+      : [];
   const imports = [];
   const routes = [];
 
@@ -55,6 +67,8 @@ ${staticImport}
 const routes = [
 ${routes.join("\n")}
 ];
+
+const staticRoutes = new Set(${JSON.stringify(staticRoutes)});
 
 async function invokeIsolatedRoute(route, request, params) {
   const body = ["GET", "HEAD"].includes(request.method.toUpperCase())
@@ -117,8 +131,9 @@ async function invokeIsolatedRoute(route, request, params) {
 
 Deno.serve(async (request) => {
   const url = new URL(request.url);
+  const matchableRoutes = staticRoutes.has(url.pathname) ? [] : routes;
 
-  for (const route of routes) {
+  for (const route of matchableRoutes) {
     const match = route.pattern.exec(url);
 
     if (match) {
