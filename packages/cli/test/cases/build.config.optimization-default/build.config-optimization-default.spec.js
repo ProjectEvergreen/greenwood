@@ -163,6 +163,7 @@ describe("Build Greenwood With: ", function () {
         });
 
         // test custom CSS bundling
+        // https://github.com/ProjectEvergreen/greenwood/issues/1885
         it("should have the expect preload CSS content in the file", async function () {
           const cssFiles = await glob.promise(
             fileURLToPath(new URL("styles/*.css", this.context.publicDir)),
