@@ -152,18 +152,18 @@ async function mergeContentIntoLayout(
       "";
 
     const mergedMeta = [
-      ...((parentRoot && parentRoot?.querySelectorAll("head meta")) ?? []),
-      ...[...((childRoot && childRoot.querySelectorAll("head meta")) || [])],
+      ...((parentRoot && parentRoot?.querySelectorAll("head > meta")) ?? []),
+      ...[...((childRoot && childRoot.querySelectorAll("head > meta")) || [])],
     ];
 
     const mergedLinks = dedupeMergedResourceTags([
-      ...((parentRoot && parentRoot?.querySelectorAll("head link")) ?? []),
-      ...[...((childRoot && childRoot.querySelectorAll("head link")) || [])],
+      ...((parentRoot && parentRoot?.querySelectorAll("head > link")) ?? []),
+      ...[...((childRoot && childRoot.querySelectorAll("head > link")) || [])],
     ]);
 
     const mergedStyles = [
-      ...((parentRoot && parentRoot?.querySelectorAll("head style")) ?? []),
-      ...[...((childRoot && childRoot.querySelectorAll("head style")) || [])],
+      ...((parentRoot && parentRoot?.querySelectorAll("head > style")) ?? []),
+      ...[...((childRoot && childRoot.querySelectorAll("head > style")) || [])],
       ...(
         await asyncFilter(customImports, async (resource) => {
           const [href] = resource.split(" ");
@@ -203,9 +203,14 @@ async function mergeContentIntoLayout(
       }),
     ];
 
+    const mergedNoscripts = [
+      ...((parentRoot && parentRoot?.querySelectorAll("head > noscript")) || []),
+      ...[...((childRoot && childRoot.querySelectorAll("head > noscript")) || [])],
+    ];
+
     const mergedScripts = dedupeMergedResourceTags([
-      ...((parentRoot && parentRoot?.querySelectorAll("head script")) || []),
-      ...[...((childRoot && childRoot.querySelectorAll("head script")) || [])],
+      ...((parentRoot && parentRoot?.querySelectorAll("head > script")) || []),
+      ...[...((childRoot && childRoot.querySelectorAll("head > script")) || [])],
       ...(
         await asyncFilter(customImports, async (resource) => {
           const [src] = resource.split(" ");
@@ -278,7 +283,13 @@ async function mergeContentIntoLayout(
 
     head.appendChild(createHtmlElement("title", {}, title));
 
-    for (const node of [...mergedMeta, ...mergedLinks, ...mergedStyles, ...mergedScripts]) {
+    for (const node of [
+      ...mergedMeta,
+      ...mergedLinks,
+      ...mergedStyles,
+      ...mergedNoscripts,
+      ...mergedScripts,
+    ]) {
       head.appendChild(node);
     }
 
