@@ -514,205 +514,121 @@ function greenwoodImportMetaUrl(compilation) {
   };
 }
 
+async function optimizeImportAttribute(source, assetUrl, ext, resourcePlugins) {
+  const type = ext === "css" ? "text/css" : "application/json";
+  const request = new Request(assetUrl, { headers: { Accept: type } });
+  let response = new Response(source, { headers: { "Content-Type": type } });
+
+  for (const plugin of resourcePlugins) {
+    if (
+      plugin.shouldPreIntercept &&
+      (await plugin.shouldPreIntercept(assetUrl, request, response.clone()))
+    ) {
+      response = await plugin.preIntercept(assetUrl, request, response.clone());
+    }
+  }
+
+  for (const plugin of resourcePlugins) {
+    if (
+      plugin.shouldIntercept &&
+      (await plugin.shouldIntercept(assetUrl, request, response.clone()))
+    ) {
+      response = await plugin.intercept(assetUrl, request, response.clone());
+    }
+  }
+
+  for (const plugin of resourcePlugins) {
+    if (plugin.shouldOptimize && (await plugin.shouldOptimize(assetUrl, response.clone()))) {
+      response = await plugin.optimize(assetUrl, response.clone());
+    }
+  }
+
+  return response.text();
+}
+
 // sync externalized import attributes usages within browser scripts
 // to corresponding static bundles, instead of being bundled and shipped as JavaScript
 // e.g. import theme from './theme.css' with { type: 'css' }
 //   -> import theme from './theme.ab345dcc.css' with { type: 'css' }
 function greenwoodSyncImportAttributes(compilation) {
-  const unbundledAssetsRefMapper = {};
   const { basePath, polyfills } = compilation.config;
   const { importAttributes } = polyfills;
 
   return {
     name: "greenwood-sync-import-attributes",
 
-    generateBundle(options, bundles) {
-      const that = this;
+    async generateBundle(options, bundles) {
+      const resourcePlugins = compilation.config.plugins
+        .filter((plugin) => plugin.type === "resource")
+        .map((plugin) => plugin.provider(compilation));
+      const emittedAssets = new Map();
 
-      for (const bundle in bundles) {
-        if (bundle.endsWith(".map")) {
-          return;
+      for (const bundle of Object.values(bundles)) {
+        if (bundle.type !== "chunk") {
+          continue;
         }
 
-        const { code } = bundles[bundle];
-
-        if (!code) {
-          return;
-        }
-
-        // ideally we would use our own custom Acorn config + parsing
+        const { code } = bundle;
         const ast = acorn.parse(code, ACORN_OPTIONS);
 
-        walk.simple(ast, {
-          ImportDeclaration(node) {
-            const { value } = node.source;
-            const extension = value.split(".").pop();
+        // Rebuild the chunk in source order so changes in specifier length never shift Acorn's positions.
+        // The offset tracks the first character left to copy from the original code.
+        let updatedCode = "";
+        let offset = 0;
 
-            if (externalizedResources.includes(extension)) {
-              let preBundled = false;
-              let inlineOptimization = false;
+        for (const node of ast.body) {
+          if (node.type !== "ImportDeclaration") {
+            continue;
+          }
 
-              if (importAttributes && importAttributes.includes(extension)) {
-                importAttributes.forEach((attribute) => {
-                  if (attribute === extension) {
-                    bundles[bundle].code = bundles[bundle].code.replace(
-                      new RegExp(`"with{type:"${attribute}"}`, "g"),
-                      `?polyfill=type-${extension}"`,
-                    );
-                  }
-                });
-              }
+          const { value, start, end } = node.source;
+          const ext = value.split(".").pop();
 
-              // check for app level assets, like say a shared theme.css
-              compilation.resources.forEach((resource) => {
-                inlineOptimization =
-                  resource.optimizationAttr === "inline" ||
-                  compilation.config.optimization === "inline";
+          if (!externalizedResources.includes(ext)) {
+            continue;
+          }
 
-                if (
-                  resource.sourcePathURL.pathname ===
-                    new URL(value, compilation.context.projectDirectory).pathname &&
-                  !inlineOptimization
-                ) {
-                  bundles[bundle].code = bundles[bundle].code.replace(
-                    value,
-                    () => `/${resource.optimizedFileName}`,
-                  );
-                  preBundled = true;
-                }
+          const sourceURL = new URL(value, compilation.context.projectDirectory);
+          const resource = compilation.resources.get(sourceURL.pathname);
+          const inlineOptimization =
+            resource?.optimizationAttr === "inline" || compilation.config.optimization === "inline";
+          const polyfill = importAttributes?.includes(ext);
+          let specifier;
+
+          if (resource && !inlineOptimization) {
+            specifier = `/${resource.optimizedFileName}`;
+          } else {
+            if (!emittedAssets.has(sourceURL.href)) {
+              // Optimize before emitting so Rollup hashes and deduplicates the final contents.
+              const source = resource?.optimizedFileContents ?? fs.readFileSync(sourceURL, "utf-8");
+              const assetUrl = polyfill
+                ? new URL(`${sourceURL.href}?polyfill=type-${ext}`)
+                : sourceURL;
+              const ref = this.emitFile({
+                type: "asset",
+                name: value.split("/").pop(),
+                source: await optimizeImportAttribute(source, assetUrl, ext, resourcePlugins),
               });
 
-              // otherwise emit "one-offs" as Rollup assets
-              if (!preBundled) {
-                const sourceURL = new URL(value, compilation.context.projectDirectory);
-                // inline global assets may already be optimized, check for those first
-                const source = compilation.resources.get(sourceURL.pathname)?.optimizedFileContents
-                  ? compilation.resources.get(sourceURL.pathname).optimizedFileContents
-                  : fs.readFileSync(sourceURL, "utf-8");
-
-                const type = "asset";
-                const emitConfig = {
-                  type,
-                  name: value.split("/").pop(),
-                  source,
-                  needsCodeReference: true,
-                };
-                const ref = that.emitFile(emitConfig);
-                const importRef = `import.meta.ROLLUP_ASSET_URL_${ref}`;
-
-                bundles[bundle].code = bundles[bundle].code.replace(
-                  value,
-                  () => `${basePath}/${importRef}`,
-                );
-
-                if (!unbundledAssetsRefMapper[emitConfig.name]) {
-                  unbundledAssetsRefMapper[emitConfig.name] = {
-                    importers: [],
-                    importRefs: [],
-                  };
-                }
-
-                unbundledAssetsRefMapper[emitConfig.name] = {
-                  importers: [...unbundledAssetsRefMapper[emitConfig.name].importers, bundle],
-                  importRefs: [...unbundledAssetsRefMapper[emitConfig.name].importRefs, importRef],
-                  preBundled,
-                  source,
-                  sourceURL,
-                };
-              }
+              emittedAssets.set(sourceURL.href, this.getFileName(ref));
             }
-          },
-        });
-      }
-    },
 
-    // we use write bundle here to handle import.meta.ROLLUP_ASSET_URL_${ref} linking
-    // since it seems that Rollup will not do it after the bundling hook
-    // https://github.com/rollup/rollup/blob/v3.29.4/docs/plugin-development/index.md#generatebundle
-    async writeBundle(options, bundles) {
-      const resourcePlugins = compilation.config.plugins
-        .filter((plugin) => {
-          return plugin.type === "resource";
-        })
-        .map((plugin) => {
-          return plugin.provider(compilation);
-        });
+            specifier = `${basePath}/${emittedAssets.get(sourceURL.href)}`;
+          }
 
-      for (const asset in unbundledAssetsRefMapper) {
-        for (const bundle in bundles) {
-          const { fileName } = bundles[bundle];
-          const ext = fileName.split(".").pop();
+          updatedCode += code.slice(offset, start);
 
-          if (externalizedResources.includes(ext)) {
-            const hash = fileName.split(".")[fileName.split(".").length - 2];
-
-            // https://github.com/ProjectEvergreen/greenwood/issues/1679
-            if (fileName.replace(`.${hash}`, "").replace(/_20/g, "%20") === asset) {
-              unbundledAssetsRefMapper[asset].importers.forEach((importer, idx) => {
-                let contents = fs.readFileSync(
-                  new URL(`./${importer}`, compilation.context.outputDir),
-                  "utf-8",
-                );
-
-                contents = contents.replace(
-                  unbundledAssetsRefMapper[asset].importRefs[idx],
-                  fileName,
-                );
-
-                fs.writeFileSync(new URL(`./${importer}`, compilation.context.outputDir), contents);
-              });
-
-              // have to apply Greenwood's optimizing here instead of in generateBundle
-              // since we can't do async work inside a sync AST operation
-              if (!asset.preBundled) {
-                const type = ext === "css" ? "text/css" : ext === "css" ? "application/json" : "";
-                const assetUrl =
-                  importAttributes && importAttributes.includes(ext)
-                    ? new URL(
-                        `${unbundledAssetsRefMapper[asset].sourceURL.href}?polyfill=type-${ext}`,
-                      )
-                    : unbundledAssetsRefMapper[asset].sourceURL;
-
-                const request = new Request(assetUrl, { headers: { Accept: type } });
-                let response = new Response(unbundledAssetsRefMapper[asset].source, {
-                  headers: { "Content-Type": type },
-                });
-
-                for (const plugin of resourcePlugins) {
-                  if (
-                    plugin.shouldPreIntercept &&
-                    (await plugin.shouldPreIntercept(assetUrl, request, response.clone()))
-                  ) {
-                    response = await plugin.preIntercept(assetUrl, request, response.clone());
-                  }
-                }
-
-                for (const plugin of resourcePlugins) {
-                  if (
-                    plugin.shouldIntercept &&
-                    (await plugin.shouldIntercept(assetUrl, request, response.clone()))
-                  ) {
-                    response = await plugin.intercept(assetUrl, request, response.clone());
-                  }
-                }
-
-                for (const plugin of resourcePlugins) {
-                  if (
-                    plugin.shouldOptimize &&
-                    (await plugin.shouldOptimize(assetUrl, response.clone()))
-                  ) {
-                    response = await plugin.optimize(assetUrl, response.clone());
-                  }
-                }
-
-                fs.writeFileSync(
-                  new URL(`./${fileName}`, compilation.context.outputDir),
-                  await response.text(),
-                );
-              }
-            }
+          if (polyfill) {
+            // The query string replaces the import attributes, so skip the rest of the declaration.
+            updatedCode += JSON.stringify(`${specifier}?polyfill=type-${ext}`) + ";";
+            offset = node.end;
+          } else {
+            updatedCode += JSON.stringify(specifier);
+            offset = end;
           }
         }
+
+        bundle.code = updatedCode + code.slice(offset);
       }
     },
   };
