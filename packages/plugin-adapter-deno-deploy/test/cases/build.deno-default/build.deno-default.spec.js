@@ -123,7 +123,7 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
   it("returns the expected SSR page response", async function () {
     const response = await requestHandler(new Request("http://localhost/my-app/users/"));
     const dom = new JSDOM(await response.text());
-    const cards = dom.window.document.querySelectorAll("app-card");
+    const cards = dom.window.document.querySelectorAll("artist-card");
     const user = "Analog";
 
     expect(response.status).to.equal(200);
@@ -140,7 +140,7 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
   it("renders a collection of custom elements on an SSR page", async function () {
     const response = await requestHandler(new Request("http://localhost/my-app/artists/"));
     const dom = new JSDOM(await response.text());
-    const cards = dom.window.document.querySelectorAll("app-card");
+    const cards = dom.window.document.querySelectorAll("artist-card");
 
     expect(response.status).to.equal(200);
     expect(dom.window.document.querySelector("h1").textContent).to.equal("List of Artists: 2");

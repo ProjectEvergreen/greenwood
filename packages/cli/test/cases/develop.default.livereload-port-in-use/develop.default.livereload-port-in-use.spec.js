@@ -21,7 +21,7 @@
  *     index.html
  */
 import { expect } from "chai";
-import net from "node:net";
+import { occupyPort, stopServer } from "../../../../../test/server.js";
 import { Runner } from "gallinago";
 
 // https://github.com/ProjectEvergreen/greenwood/issues/1717
@@ -42,11 +42,7 @@ describe("Develop Greenwood With: ", function () {
   describe(LABEL, function () {
     before(async function () {
       // occupy the default live reload port before Greenwood starts
-      blocker = net.createServer();
-      await new Promise((resolve, reject) => {
-        blocker.once("error", reject);
-        blocker.listen(liveReloadPort, resolve);
-      });
+      blocker = await occupyPort(liveReloadPort);
 
       await runner.setup(outputUrl);
 
@@ -118,9 +114,7 @@ describe("Develop Greenwood With: ", function () {
   });
 
   after(async function () {
-    if (runner.childProcess?.exitCode === null && runner.childProcess?.signalCode === null) {
-      await runner.stopCommand();
-    }
+    await stopServer(runner);
     if (blocker?.listening) {
       await new Promise((resolve) => blocker.close(resolve));
     }

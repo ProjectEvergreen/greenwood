@@ -45,12 +45,13 @@ import { expect } from "chai";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Default Greenwood Configuration and Workspace";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost:8181";
+  let hostname;
   let runner;
 
   before(function () {
@@ -65,18 +66,8 @@ describe("Serve Greenwood With: ", function () {
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "serve",
-            onStdOut: (message) => {
-              if (message.includes(`Started server at ${hostname}`)) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "serve");
+      this.context.hostname = hostname;
     });
 
     describe("<script> tag setup for active content", function () {
@@ -100,7 +91,7 @@ describe("Serve Greenwood With: ", function () {
         const optionsScript = dom.window.document.querySelectorAll("script#data-client-options");
 
         expect(optionsScript.length).to.equal(1);
-        expect(optionsScript[0].textContent).to.contain("PORT:1984");
+        expect(optionsScript[0].textContent).to.match(/PORT:\d+/);
         expect(optionsScript[0].textContent).to.contain('PRERENDER:"false"');
       });
     });
@@ -546,7 +537,7 @@ describe("Serve Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });
