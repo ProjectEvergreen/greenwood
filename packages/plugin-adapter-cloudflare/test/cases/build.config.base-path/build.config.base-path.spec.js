@@ -28,21 +28,29 @@
  *         endpoint.js
  *       greeting.js
  *       submit-json.js
+ *     docs/
+ *       install.html
  *     index.html
  *     users.js
+ *   styles/
+ *     main.css
  */
 import { expect } from "chai";
 import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Runner } from "gallinago";
+import { JSDOM } from "jsdom";
+import { Miniflare } from "miniflare";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 
 describe("Build Greenwood With: Cloudflare Adapter and Base Path", function () {
   const outputUrl = new URL("./", import.meta.url);
   const functionsDir = new URL("./functions/", import.meta.url);
   const publicDir = new URL("./public/", import.meta.url);
-  const hostname = "https://example.com";
+  const hostname = "http://localhost";
   let runner;
-  let worker;
+  let runtime;
 
   before(async function () {
     runner = new Runner();
@@ -50,7 +58,39 @@ describe("Build Greenwood With: Cloudflare Adapter and Base Path", function () {
     await runner.runCommand(new URL("../../../../cli/src/bin.js", import.meta.url), {
       args: "build",
     });
-    worker = (await import(new URL("./worker.js", functionsDir))).default;
+
+    const modules = {};
+    for (const file of await fs.readdir(functionsDir, { recursive: true })) {
+      if (file.endsWith(".js")) {
+        modules[file.split(path.sep).join("/")] = {
+          type: "esm",
+          contents: await fs.readFile(
+            new URL(file.split(path.sep).join("/"), functionsDir),
+            "utf8",
+          ),
+        };
+      }
+    }
+    runtime = new Miniflare({
+      workers: [
+        {
+          config: {
+            name: "greenwood",
+            compatibilityDate: "2026-10-01",
+            compatibilityFlags: ["new_module_registry"],
+            manifest: { mainModule: "worker.js", modules },
+            env: {
+              ASSETS: { type: "assets" },
+            },
+            assets: {
+              directory: fileURLToPath(publicDir),
+              hasUserWorker: true,
+            },
+          },
+        },
+      ],
+    });
+    await runtime.ready;
   });
 
   it("should output Worker modules and URL patterns under the base path for SSR and API routes", async function () {
@@ -62,20 +102,18 @@ describe("Build Greenwood With: Cloudflare Adapter and Base Path", function () {
   });
 
   it("should render query parameters for an SSR route under the base path", async function () {
-    const response = await worker.fetch(new Request(`${hostname}/my-app/users/?id=42`));
+    const response = await runtime.dispatchFetch(`${hostname}/my-app/users/?id=42`);
     expect(response.status).to.equal(200);
     expect(response.headers.get("content-type")).to.equal("text/html");
     expect(await response.text()).to.include("<h1>User ID: 42</h1>");
   });
 
   it("should preserve a JSON POST body and response headers for an API route under the base path", async function () {
-    const response = await worker.fetch(
-      new Request(`${hostname}/my-app/api/submit-json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "Greenwood" }),
-      }),
-    );
+    const response = await runtime.dispatchFetch(`${hostname}/my-app/api/submit-json`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Greenwood" }),
+    });
 
     expect(await response.json()).to.deep.equal({
       message: "Thank you Greenwood for your submission!",
@@ -85,20 +123,20 @@ describe("Build Greenwood With: Cloudflare Adapter and Base Path", function () {
   });
 
   it("should return a JSON greeting for an API route under the base path", async function () {
-    const response = await worker.fetch(new Request(`${hostname}/my-app/api/greeting`));
+    const response = await runtime.dispatchFetch(`${hostname}/my-app/api/greeting`);
     expect(response.status).to.equal(200);
     expect(await response.json()).to.deep.equal({ message: "Hello" });
   });
 
   it("should return the expected JSON response for a nested API route under the base path", async function () {
-    const response = await worker.fetch(new Request(`${hostname}/my-app/api/nested/endpoint`));
+    const response = await runtime.dispatchFetch(`${hostname}/my-app/api/nested/endpoint`);
     expect(response.status).to.equal(200);
     expect(await response.json()).to.deep.equal({ nested: true });
   });
 
   it("should return 404 for unmatched API requests under the base path", async function () {
     for (const pathname of ["/my-app/api", "/my-app/api/missing"]) {
-      const response = await worker.fetch(new Request(`${hostname}${pathname}`));
+      const response = await runtime.dispatchFetch(`${hostname}${pathname}`);
 
       expect(response.status).to.equal(404);
     }
@@ -106,47 +144,53 @@ describe("Build Greenwood With: Cloudflare Adapter and Base Path", function () {
 
   // https://github.com/ProjectEvergreen/greenwood/issues/1908
   describe("Static assets under the base path", function () {
-    // looks files up in public/ by exact path and redirects /index.html requests like Cloudflare does
-    const env = {
-      ASSETS: {
-        async fetch(request) {
-          const { pathname } = new URL(request.url);
-
-          if (pathname.endsWith("/index.html")) {
-            return new Response(null, {
-              status: 307,
-              headers: { Location: pathname.replace(/index\.html$/, "") },
-            });
-          }
-
-          const file = new URL(
-            `.${pathname.endsWith("/") ? `${pathname}index.html` : pathname}`,
-            publicDir,
-          );
-
-          try {
-            return new Response(await fs.readFile(file, "utf-8"));
-          } catch {
-            return new Response("Not Found", { status: 404 });
-          }
-        },
-      },
-    };
-
-    it("should serve static assets from the assets binding under the base path", async function () {
+    it("should serve the home page from the assets binding under the base path", async function () {
       for (const pathname of ["/my-app", "/my-app/"]) {
-        const response = await worker.fetch(new Request(`${hostname}${pathname}`), env);
+        const response = await runtime.dispatchFetch(`${hostname}${pathname}`);
 
         expect(response.status).to.equal(200);
+        expect(response.headers.get("content-type")).to.include("text/html");
         expect(await response.text()).to.include("<h1>Static home page</h1>");
       }
     });
 
-    it("should keep the base path in redirects from the assets binding", async function () {
-      const response = await worker.fetch(new Request(`${hostname}/my-app/index.html`), env);
+    it("should serve a nested static page from the assets binding under the base path", async function () {
+      const response = await runtime.dispatchFetch(`${hostname}/my-app/docs/install/`);
+
+      expect(response.status).to.equal(200);
+      expect(response.headers.get("content-type")).to.include("text/html");
+      expect(await response.text()).to.include("<h1>Install guide</h1>");
+    });
+
+    it("should serve a bundled stylesheet from the assets binding under the base path", async function () {
+      const dom = new JSDOM(await fs.readFile(new URL("./index.html", publicDir), "utf-8"));
+      const href = dom.window.document.querySelector('link[rel="stylesheet"]').getAttribute("href");
+
+      expect(href).to.match(/^\/my-app\/styles\/main\.[^/]+\.css$/);
+
+      const response = await runtime.dispatchFetch(`${hostname}${href}`);
+
+      expect(response.status).to.equal(200);
+      expect(response.headers.get("content-type")).to.include("text/css");
+      expect(await response.text()).to.include("color:green");
+    });
+
+    it("should redirect a nested static page without a trailing slash to the base path URL with one", async function () {
+      const response = await runtime.dispatchFetch(`${hostname}/my-app/docs/install`, {
+        redirect: "manual",
+      });
 
       expect(response.status).to.equal(307);
-      expect(response.headers.get("Location")).to.equal("/my-app/");
+      expect(response.headers.get("location")).to.equal("/my-app/docs/install/");
+    });
+
+    it("should keep the base path in redirects for index.html requests from the assets binding", async function () {
+      const response = await runtime.dispatchFetch(`${hostname}/my-app/docs/install/index.html`, {
+        redirect: "manual",
+      });
+
+      expect(response.status).to.equal(307);
+      expect(response.headers.get("location")).to.equal("/my-app/docs/install/");
     });
   });
 
@@ -166,6 +210,7 @@ describe("Build Greenwood With: Cloudflare Adapter and Base Path", function () {
   });
 
   after(async function () {
+    await runtime?.dispose();
     await runner.teardown([new URL("functions", outputUrl), ...getOutputTeardownFiles(outputUrl)]);
   });
 });
