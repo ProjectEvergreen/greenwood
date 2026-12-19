@@ -36,17 +36,20 @@ function getMatchingDynamicSsrRoute(compilation, route) {
       return false;
     }
 
+    if (!node.staticPaths) {
+      return true;
+    }
+
     // for getStaticPaths routes, only match values enumerated at build time so unknown
     // values 404 in develop and serve alike
-    return (
-      !node.staticPaths ||
-      node.staticPaths.some((staticPath) => {
-        const staticRoute = getStaticRouteFromDynamicRoute(staticPath, node.segment, node.route);
+    const value = getParamsFromSegment(compilation, node.segment, route)?.[node.segment.key];
 
-        // compare the raw and encoded forms since URL percent-encodes the pathname
-        return staticRoute === route || encodeURI(staticRoute) === route;
-      })
-    );
+    return node.staticPaths.some((staticPath) => {
+      const staticRoute = getStaticRouteFromDynamicRoute(staticPath, node.segment, node.route);
+
+      // compare decoded values since a pathname can percent-encode the same value in several ways
+      return staticRoute === route || String(staticPath.params[node.segment.key]) === value;
+    });
   });
 }
 
