@@ -8,11 +8,18 @@ function generateServer(compilation, serveStatic) {
   const { outputDir } = compilation.context;
   const { basePath, isolation: isolationMode } = compilation.config;
   const dynamicPages = getDynamicPages(compilation);
-  const staticRoutes = serveStatic
-    ? getStaticPages(compilation)
-        .filter((page) => !page.segment)
-        .map((page) => page.route)
-    : [];
+  const patterns = dynamicPages
+    .filter((page) => page.segment)
+    .map(({ segment }) => new URLPattern({ pathname: `${basePath}${segment.pathname}` }));
+  const staticRoutes =
+    serveStatic && patterns.length > 0
+      ? getStaticPages(compilation)
+          .filter(
+            ({ segment, route }) =>
+              !segment && patterns.some((pattern) => pattern.test({ pathname: route })),
+          )
+          .map((page) => page.route)
+      : [];
   const imports = [];
   const routes = [];
 
