@@ -265,9 +265,9 @@ function greenwoodSyncApiRoutesOutputPath(compilation) {
         if (bundle[key].exports?.find((exp) => exp === "handler")) {
           const ext = bundle[key].facadeModuleId.split(".").pop();
           const relativeFacade = new URL(`file://${bundle[key].facadeModuleId}`).pathname
-            .replace(apisDir.pathname, `${basePath}/`)
+            .replace(apisDir.pathname, "/")
             .replace(`.${ext}`, "");
-          const route = `/api${relativeFacade}`;
+          const route = `${basePath}/api${relativeFacade}`;
 
           if (compilation.manifest.apis.has(route)) {
             const api = compilation.manifest.apis.get(route);
