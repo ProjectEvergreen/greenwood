@@ -70,9 +70,22 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should output the expected configuration file for the build output", function () {
-        expect(configFile).to.be.equal(
-          '{"version":3,"routes":[{"handle":"filesystem"},{"src":"/blog/(?<slug>[^/]+)/","dest":"/blog/[slug]"},{"src":"/api/product/(?<id>[^/]+)","dest":"/api/product/[id]"}]}',
-        );
+        expect(JSON.parse(configFile)).to.deep.equal({
+          version: 3,
+          routes: [
+            {
+              handle: "filesystem",
+            },
+            {
+              src: "/blog/(?<slug>[^/]+)/",
+              dest: "/blog/[slug]",
+            },
+            {
+              src: "/api/product/(?<id>[^/]+)",
+              dest: "/api/product/[id]",
+            },
+          ],
+        });
       });
 
       it("should output the expected package.json for each serverless function", function () {
@@ -144,14 +157,6 @@ describe("Build Greenwood With: ", function () {
 
     // https://github.com/ProjectEvergreen/greenwood/issues/1906
     describe("A static page next to an SSR page with a dynamic route segment", function () {
-      let routes;
-
-      before(async function () {
-        routes = JSON.parse(
-          await fs.readFile(new URL("./config.json", vercelOutputFolder), "utf-8"),
-        ).routes;
-      });
-
       it("should output static HTML for the static page", async function () {
         const html = await fs.readFile(
           new URL("./static/blog/featured/index.html", vercelOutputFolder),
@@ -159,14 +164,6 @@ describe("Build Greenwood With: ", function () {
         );
 
         expect(html).to.contain("<h1>Static featured post</h1>");
-      });
-
-      it("should check the filesystem before applying the dynamic route rules", function () {
-        const filesystemIndex = routes.findIndex((route) => route.handle === "filesystem");
-        const blogIndex = routes.findIndex((route) => route.dest === "/blog/[slug]");
-
-        expect(filesystemIndex).to.be.greaterThan(-1);
-        expect(filesystemIndex).to.be.lessThan(blogIndex);
       });
     });
 
