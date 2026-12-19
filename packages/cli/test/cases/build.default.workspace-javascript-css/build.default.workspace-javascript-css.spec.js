@@ -15,6 +15,8 @@
  *   pages/
  *     index.html
  *   scripts/
+ *     legacy.js
+ *     mixed-case.js
  *     non-module.js
  *     other.js
  *   styles/
@@ -65,7 +67,7 @@ describe("Build Greenwood With: ", function () {
       it("should have the expected number of bundled .js files in the output directory", async function () {
         expect(
           await glob.promise(fileURLToPath(new URL("*.*[a-zA-Z0-9].js", this.context.publicDir))),
-        ).to.have.lengthOf(3);
+        ).to.have.lengthOf(5);
       });
 
       it("should have the expected other.js file in the output directory", async function () {
@@ -83,7 +85,7 @@ describe("Build Greenwood With: ", function () {
           dom.window.document.querySelectorAll("head > script:not([src])"),
         ).filter((tag) => !tag.getAttribute("data-gwd"));
 
-        expect(scriptTagInline.length).to.be.equal(7);
+        expect(scriptTagInline.length).to.be.equal(8);
       });
 
       it("should have the expected inline content from inline <script> tag one in index.html", async function () {
@@ -134,6 +136,57 @@ describe("Build Greenwood With: ", function () {
         expect(scriptJsonLd.length).to.equal(2);
         expect(JSON.parse(scriptJsonLd[0].textContent)["@type"]).to.equal("Organization");
         expect(JSON.parse(scriptJsonLd[1].textContent)[0]["@type"]).to.equal("WebSite");
+      });
+
+      it("should have the expected <script> tag of type speculationrules", async function () {
+        const scriptSpeculationRules = Array.from(
+          dom.window.document.querySelectorAll('head > script[type="speculationrules"]'),
+        );
+
+        expect(scriptSpeculationRules.length).to.equal(1);
+        expect(
+          JSON.parse(scriptSpeculationRules[0].textContent).prerender[0].where.href_matches,
+        ).to.equal("/*");
+      });
+    });
+
+    describe('legacy <script type="text/ecmascript" src="..."></script> tag in the <head>', function () {
+      it("should have one <script> tag for legacy.js loaded in the <head>", function () {
+        const scriptTags = Array.from(dom.window.document.querySelectorAll("head > script[src]"));
+        const legacyScriptTags = scriptTags.filter((script) =>
+          /^\/legacy\.[\w-]+\.js$/.test(script.getAttribute("src")),
+        );
+
+        expect(legacyScriptTags.length).to.be.equal(1);
+        expect(legacyScriptTags[0].getAttribute("type")).to.be.equal("text/ecmascript");
+      });
+
+      it("should have the expected legacy.js file in the output directory", async function () {
+        expect(
+          await glob.promise(
+            fileURLToPath(new URL("legacy.*[a-zA-Z0-9].js", this.context.publicDir)),
+          ),
+        ).to.have.lengthOf(1);
+      });
+    });
+
+    describe('mixed case <script type="Module" src="..."></script> tag in the <head>', function () {
+      it("should have one <script> tag for mixed-case.js loaded in the <head>", function () {
+        const scriptTags = Array.from(dom.window.document.querySelectorAll("head > script[src]"));
+        const mixedCaseScriptTags = scriptTags.filter((script) =>
+          /^\/mixed-case\.[\w-]+\.js$/.test(script.getAttribute("src")),
+        );
+
+        expect(mixedCaseScriptTags.length).to.be.equal(1);
+        expect(mixedCaseScriptTags[0].getAttribute("type")).to.be.equal("Module");
+      });
+
+      it("should have the expected mixed-case.js file in the output directory", async function () {
+        expect(
+          await glob.promise(
+            fileURLToPath(new URL("mixed-case.*[a-zA-Z0-9].js", this.context.publicDir)),
+          ),
+        ).to.have.lengthOf(1);
       });
     });
 
