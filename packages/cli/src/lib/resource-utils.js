@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { hashString } from "./hashing-utils.js";
 import {
   getResolvedHrefFromPathnameShortcut,
@@ -113,17 +113,20 @@ function mergeResponse(destination, source) {
 // This is fine with newer fs methods that Greenwood uses, but tools like Rollup and PostCSS will need this handled manually
 // https://github.com/rollup/rollup/issues/3779
 function normalizePathnameForWindows(url) {
-  const windowsDriveRegex = /\/[a-zA-Z]{1}:\//;
-  const { pathname = "", searchParams } = url;
+  const { searchParams } = url;
   const params = searchParams.size > 0 ? `?${searchParams.toString()}` : "";
 
-  if (windowsDriveRegex.test(pathname)) {
-    const driveMatch = pathname.match(windowsDriveRegex)[0];
+  return `${fileURLToPath(url).replaceAll("\\", "/")}${params}`;
+}
 
-    return `${pathname.replace(driveMatch, driveMatch.replace("/", ""))}${params}`;
-  }
+// Convert a Rollup module ID (a filesystem path, with optional query string) back to a file URL.
+function modulePathToFileUrl(id) {
+  const [pathname, ...params] = id.split("?");
+  const url = pathToFileURL(pathname);
 
-  return `${pathname}${params}`;
+  url.search = params.join("?");
+
+  return url;
 }
 
 async function checkResourceExists(url) {
@@ -409,6 +412,7 @@ export {
   checkResourceExists,
   mergeResponse,
   modelResource,
+  modulePathToFileUrl,
   normalizePathnameForWindows,
   requestAsObject,
   responseAsObject,
