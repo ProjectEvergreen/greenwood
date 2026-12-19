@@ -1,9 +1,11 @@
 /*
  * Use Case
- * Run Greenwood with staticExport enabled and an SSR page with a dynamic route segment and no getStaticPaths.
+ * Run Greenwood with staticExport enabled, an SSR page with a dynamic route segment and no getStaticPaths,
+ * and an SSR page with a dynamic route segment that exports getStaticPaths.
  *
  * User Result
- * Should statically export SSR pages without a segment and keep the dynamic page as an SSR route.
+ * Should statically export SSR pages without a segment and the paths from getStaticPaths, and keep the
+ * dynamic page without getStaticPaths as an SSR route with a warning.
  *
  * User Command
  * greenwood serve
@@ -16,6 +18,8 @@
  * User Workspace
  *  src/
  *   pages/
+ *     blog/
+ *       [slug].js
  *     products/
  *       [id].js
  *     artists.js
@@ -34,6 +38,7 @@ describe("Serve Greenwood With: ", function () {
   const outputUrl = new URL("./", import.meta.url);
   const hostname = "http://localhost:8080";
   let runner;
+  let stderr = "";
 
   before(function () {
     this.context = {
@@ -46,7 +51,12 @@ describe("Serve Greenwood With: ", function () {
   describe(LABEL, function () {
     before(async function () {
       await runner.setup(outputUrl);
-      await runner.runCommand(cliUrl, { args: "build" });
+      await runner.runCommand(cliUrl, {
+        args: "build",
+        onStdErr: (chunk) => {
+          stderr += chunk;
+        },
+      });
 
       await new Promise((resolve, reject) => {
         runner
@@ -76,6 +86,26 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
+    describe("SSR page with a dynamic segment and getStaticPaths", function () {
+      for (const slug of ["first-post", "second-post"]) {
+        it(`should output an index.html file for the ${slug} static path`, async function () {
+          const html = await fs.readFile(
+            new URL(`./blog/${slug}/index.html`, this.context.publicDir),
+            "utf-8",
+          );
+          const dom = new JSDOM(html);
+          const heading = dom.window.document.querySelectorAll("body > h1");
+
+          expect(heading.length).to.equal(1);
+          expect(heading[0].textContent).to.equal(slug);
+        });
+      }
+
+      it("should not warn that the dynamic route can't be statically exported", function () {
+        expect(stderr).to.not.contain("/blog/[slug]/");
+      });
+    });
+
     describe("SSR page with a dynamic segment and no getStaticPaths", function () {
       let response;
       let dom;
@@ -83,6 +113,12 @@ describe("Serve Greenwood With: ", function () {
       before(async function () {
         response = await fetch(`${hostname}/products/42/`);
         dom = new JSDOM(await response.clone().text());
+      });
+
+      it("should warn that the dynamic route can't be statically exported", function () {
+        expect(stderr).to.contain(
+          "Static export warning: the dynamic route /products/[id]/ has no getStaticPaths",
+        );
       });
 
       it("should not output a static page for the literal dynamic route", async function () {
