@@ -86,7 +86,8 @@ async function setupFunctionBuildFolder(id, outputType, outputRoot, runtime, key
 async function vercelAdapter(compilation, options) {
   const { runtime = DEFAULT_RUNTIME } = options;
   const { outputDir, projectDirectory } = compilation.context;
-  const adapterOutputUrl = new URL("./.vercel/output/functions/", projectDirectory);
+  const adapterOutputUrl = new URL("./.vercel/output/", projectDirectory);
+  const functionsOutputUrl = new URL("./functions/", adapterOutputUrl);
   const ssrPages = getDynamicPages(compilation);
   const apiRoutes = compilation.manifest.apis;
   // https://vercel.com/docs/build-output-api/configuration#routes
@@ -96,14 +97,14 @@ async function vercelAdapter(compilation, options) {
     await fs.rm(adapterOutputUrl, { recursive: true });
   }
 
-  await fs.mkdir(adapterOutputUrl, { recursive: true });
+  await fs.mkdir(functionsOutputUrl, { recursive: true });
 
   for (const page of ssrPages) {
     const outputType = "page";
     const { id, outputHref, route, segment } = page;
     // chop off the last / in route, and just use the id if the index route
     const name = id === "index" ? id : `.${route.slice(0, -1)}`;
-    const outputRoot = new URL(`${name}.func/`, adapterOutputUrl);
+    const outputRoot = new URL(`${name}.func/`, functionsOutputUrl);
     const chunks = (await fs.readdir(outputDir)).filter(
       (file) => file.startsWith(`${id}.route.chunk`) && file.endsWith(".js"),
     );
@@ -138,7 +139,7 @@ async function vercelAdapter(compilation, options) {
   for (const [key, value] of apiRoutes.entries()) {
     const outputType = "api";
     const { id, outputHref, route, segment } = apiRoutes.get(key);
-    const outputRoot = new URL(`.${route}.func/`, adapterOutputUrl);
+    const outputRoot = new URL(`.${route}.func/`, functionsOutputUrl);
     const { assets = [] } = value;
 
     await setupFunctionBuildFolder(id, outputType, outputRoot, runtime, segment?.key, route);
@@ -171,13 +172,10 @@ async function vercelAdapter(compilation, options) {
     vercelConfig.routes = dynamicRoutes;
   }
 
-  await fs.writeFile(
-    new URL("./.vercel/output/config.json", projectDirectory),
-    JSON.stringify(vercelConfig),
-  );
+  await fs.writeFile(new URL("./config.json", adapterOutputUrl), JSON.stringify(vercelConfig));
 
   // static assets / build
-  await fs.cp(outputDir, new URL("./.vercel/output/static/", projectDirectory), {
+  await fs.cp(outputDir, new URL("./static/", adapterOutputUrl), {
     recursive: true,
   });
 }
