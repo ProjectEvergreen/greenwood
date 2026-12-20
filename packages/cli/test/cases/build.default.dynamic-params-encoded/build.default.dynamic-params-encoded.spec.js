@@ -1,11 +1,10 @@
 /*
  * Use Case
- * Run Greenwood build command for a dynamic route whose getStaticPaths returns a
- * non-ASCII slug, and whose getBody echoes the slug param back into the page.
+ * Run Greenwood build for a dynamic route whose getStaticPaths returns slugs
+ * containing non-ASCII characters, a literal percent sign and a URL delimiter.
  *
  * User Result
- * Should generate a static page whose params are decoded (café), not percent-encoded (caf%C3%A9),
- * and a static page for a slug containing a literal "%" (100%) without crashing the build.
+ * Should preserve each slug in the output directory name and the rendered page.
  *
  * User Command
  * greenwood build
@@ -25,8 +24,9 @@ import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 
 // https://github.com/ProjectEvergreen/greenwood/issues/1713
+// https://github.com/ProjectEvergreen/greenwood/issues/1919
 describe("Build Greenwood With: ", function () {
-  const LABEL = "Dynamic Route with getStaticPaths returning a non-ASCII (percent-encodable) slug";
+  const LABEL = "Dynamic Route with getStaticPaths returning slugs that require URL encoding";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
   let runner;
@@ -44,52 +44,33 @@ describe("Build Greenwood With: ", function () {
       await runner.runCommand(cliUrl, { args: "build" });
     });
 
-    describe("A static page generated for a non-ASCII slug", function () {
-      let dom;
-      let html;
+    for (const slug of ["café", "100%", "plain", "c#"]) {
+      describe(`A static page generated for the slug "${slug}"`, function () {
+        let html;
 
-      before(async function () {
-        html = await fs.readFile(new URL("./public/café/index.html", import.meta.url), "utf-8");
-        dom = new JSDOM(html);
+        before(async function () {
+          const pageUrl = new URL(`${encodeURIComponent(slug)}/index.html`, this.context.publicDir);
+          html = await fs.readFile(pageUrl, "utf-8");
+        });
+
+        it("should generate the page in the literal slug directory", function () {
+          expect(html.length).to.be.greaterThan(0);
+        });
+
+        it("should render the original slug in the page body", function () {
+          const headings = new JSDOM(html).window.document.querySelectorAll("body > h2");
+
+          expect(headings.length).to.equal(1);
+          expect(headings[0].textContent).to.equal(slug);
+        });
+
+        if (slug === "café") {
+          it("should not leak the percent-encoded slug value into the output", function () {
+            expect(html).to.not.include("caf%C3%A9");
+          });
+        }
       });
-
-      it("should generate the page at the decoded slug directory", function () {
-        expect(html.length).to.be.greaterThan(0);
-      });
-
-      it("should render the decoded slug param in the page body, not the percent-encoded value", function () {
-        const headings = dom.window.document.querySelectorAll("body > h2");
-
-        expect(headings.length).to.equal(1);
-        expect(headings[0].textContent).to.equal("café");
-      });
-
-      it("should not leak the percent-encoded slug value into the output", function () {
-        expect(html).to.not.include("caf%C3%A9");
-      });
-    });
-
-    describe("A static page generated for a slug containing a literal percent sign", function () {
-      let dom;
-      let html;
-
-      before(async function () {
-        // 100%25 decodes to a literal "100%" directory on disk
-        html = await fs.readFile(new URL("./public/100%25/index.html", import.meta.url), "utf-8");
-        dom = new JSDOM(html);
-      });
-
-      it("should generate the page at the literal slug directory without crashing the build", function () {
-        expect(html.length).to.be.greaterThan(0);
-      });
-
-      it("should render the literal '%' slug param in the page body verbatim", function () {
-        const headings = dom.window.document.querySelectorAll("body > h2");
-
-        expect(headings.length).to.equal(1);
-        expect(headings[0].textContent).to.equal("100%");
-      });
-    });
+    }
   });
 
   after(async function () {
