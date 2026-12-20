@@ -7,7 +7,6 @@ import { greenwoodPluginBabel } from "@greenwood/plugin-babel";
 import { greenwoodPluginCssModules } from "@greenwood/plugin-css-modules";
 import { greenwoodPluginGoogleAnalytics } from "@greenwood/plugin-google-analytics";
 import { greenwoodPluginGraphQL } from "@greenwood/plugin-graphql";
-import { greenwoodPluginImportCommonJs } from "@greenwood/plugin-import-commonjs";
 import { greenwoodPluginImportJsx } from "@greenwood/plugin-import-jsx";
 import { greenwoodPluginImportText } from "@greenwood/plugin-import-text";
 import { greenwoodPluginIncludeHTML } from "@greenwood/plugin-include-html";
@@ -58,7 +57,6 @@ const config: Config = {
     greenwoodPluginCssModules(),
     greenwoodPluginGoogleAnalytics({ analyticsId: "XXX-123456" }),
     greenwoodPluginGraphQL(),
-    greenwoodPluginImportCommonJs(),
     greenwoodPluginImportJsx(),
     greenwoodPluginImportText(),
     greenwoodPluginIncludeHTML(),
