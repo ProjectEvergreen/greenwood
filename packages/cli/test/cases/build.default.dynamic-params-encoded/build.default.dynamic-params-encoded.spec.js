@@ -45,29 +45,17 @@ describe("Build Greenwood With: ", function () {
     });
 
     for (const slug of ["café", "100%", "plain", "c#"]) {
-      describe(`A static page generated for the slug "${slug}"`, function () {
-        let html;
+      it(`should preserve "${slug}" in the output directory and page heading`, async function () {
+        const pageUrl = new URL(`${encodeURIComponent(slug)}/index.html`, this.context.publicDir);
+        const html = await fs.readFile(pageUrl, "utf-8");
+        const headings = new JSDOM(html).window.document.querySelectorAll("body > h2");
 
-        before(async function () {
-          const pageUrl = new URL(`${encodeURIComponent(slug)}/index.html`, this.context.publicDir);
-          html = await fs.readFile(pageUrl, "utf-8");
-        });
-
-        it("should generate the page in the literal slug directory", function () {
-          expect(html.length).to.be.greaterThan(0);
-        });
-
-        it("should render the original slug in the page body", function () {
-          const headings = new JSDOM(html).window.document.querySelectorAll("body > h2");
-
-          expect(headings.length).to.equal(1);
-          expect(headings[0].textContent).to.equal(slug);
-        });
+        expect(html.length).to.be.greaterThan(0);
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal(slug);
 
         if (slug === "café") {
-          it("should not leak the percent-encoded slug value into the output", function () {
-            expect(html).to.not.include("caf%C3%A9");
-          });
+          expect(html).to.not.include("caf%C3%A9");
         }
       });
     }
