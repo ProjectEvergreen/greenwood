@@ -1,6 +1,6 @@
 /*
  * Use Case
- * Run Greenwood build command with static setting for optimization.
+ * Run Greenwood build command with static setting for optimization, using a mixed case value.
  *
  * User Result
  * Should generate a Greenwood build that strips all <script> tags and files from the final HTML and output.
@@ -10,7 +10,7 @@
  *
  * User Config
  * {
- *   optimization: 'static'
+ *   optimization: 'Static'
  * }
  *
  * Custom Workspace
@@ -27,6 +27,7 @@ import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { fileURLToPath } from "node:url";
 
+// https://github.com/ProjectEvergreen/greenwood/issues/1941
 describe("Build Greenwood With: ", function () {
   const LABEL = "Static Optimization Configuration";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
