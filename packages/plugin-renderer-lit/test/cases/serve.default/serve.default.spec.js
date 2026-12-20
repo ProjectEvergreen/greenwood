@@ -30,6 +30,8 @@
  *       [name].js
  *     blog/
  *       [slug].js # uses getStaticPaths / getStaticParams
+ *     item/
+ *       [id].js # uses getStaticPaths / getStaticParams with a numeric param
  *     product/
  *       [id].js
  *     artists.js
@@ -353,6 +355,24 @@ describe("Serve Greenwood With: ", function () {
         );
 
         expect(scripts.length).to.equal(1);
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1953
+    describe("Serve command with HTML route response using getBody for a getStaticPaths page with a numeric param", function () {
+      let itemPageDom;
+
+      before(async function () {
+        const response = await fetch(`${hostname}/item/2/`);
+
+        itemPageDom = new JSDOM(await response.text());
+      });
+
+      it("should pass the matching static path to getStaticParams", function () {
+        const heading = itemPageDom.window.document.querySelectorAll("h1");
+
+        expect(heading.length).to.equal(1);
+        expect(heading[0].textContent).to.equal("Second Item");
       });
     });
 

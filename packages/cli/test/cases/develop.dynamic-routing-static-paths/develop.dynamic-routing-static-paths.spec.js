@@ -18,6 +18,8 @@
  *       [slug].ts
  *     events/
  *       [title].js
+ *     item/
+ *       [id].js
  *     product/
  *       [name].js
  *     [json].js
@@ -117,6 +119,26 @@ describe("Develop Greenwood With: ", function () {
 
         expect(headings.length).to.equal(1);
         expect(headings[0].textContent).to.equal("Beta");
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1953
+    describe("An SSR page with a dynamic route segment whose getStaticPaths param is a number", function () {
+      let response;
+      let dom;
+      let body;
+
+      before(async function () {
+        response = await fetch(`${hostname}/item/2/`);
+        body = await response.clone().text();
+        dom = new JSDOM(body);
+      });
+
+      it("should pass the matching static path to getStaticParams", function () {
+        const headings = dom.window.document.querySelectorAll("h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("Second Item");
       });
     });
 
