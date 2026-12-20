@@ -2,10 +2,10 @@
 import fs from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   checkResourceExists,
   fileUrlToModulePath,
-  modulePathToFileUrl,
   normalizePathnameForWindows,
 } from "../lib/resource-utils.js";
 import { nodeResolve } from "@rollup/plugin-node-resolve";
@@ -26,6 +26,16 @@ const NODE_BUILTINS = new Set(builtinModules);
 // and so we should not try and resolve / bundle them
 function isRollupVirtualModule(id) {
   return id?.startsWith("\x00") ?? false;
+}
+
+// Convert a Rollup module ID (a filesystem path, with optional query string) back to a file URL.
+function modulePathToFileUrl(id) {
+  const [pathname, ...params] = id.split("?");
+  const url = pathToFileURL(pathname);
+
+  url.search = params.join("?");
+
+  return url;
 }
 
 function prefixNodeBuiltins() {
@@ -74,8 +84,13 @@ function greenwoodResourceLoader(compilation, browser = false) {
         return this.resolve(fileUrlToModulePath(id), importer, { ...options, skipSelf: true });
       }
 
+      // Let Rollup resolve entry points that have no importing module.
+      if (!importer) {
+        return null;
+      }
+
       const { userWorkspace, scratchDir } = compilation.context;
-      const importerUrl = importer ? modulePathToFileUrl(importer) : new URL("file:///");
+      const importerUrl = modulePathToFileUrl(importer);
       const importerPath = normalizePathnameForWindows(importerUrl);
       const isUserWorkspaceImporter = importerPath.startsWith(
         normalizePathnameForWindows(userWorkspace),
@@ -84,7 +99,7 @@ function greenwoodResourceLoader(compilation, browser = false) {
 
       // Rollup's Node resolver still rejects #/ aliases.
       // Resolve this syntax with our Node-compatible resolver, then let Rollup load and bundle the resulting file.
-      if (id.startsWith("#/") && importer) {
+      if (id.startsWith("#/")) {
         return this.resolve(fileUrlToModulePath(resolve(id, importerUrl)), importer, {
           ...options,
           skipSelf: true,

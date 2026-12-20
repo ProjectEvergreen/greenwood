@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { hashString } from "./hashing-utils.js";
 import {
   getResolvedHrefFromPathnameShortcut,
@@ -137,16 +137,6 @@ function normalizePathnameForWindows(url) {
   const params = searchParams.size > 0 ? `?${searchParams.toString()}` : "";
 
   return `${fileURLToPath(url).replaceAll("\\", "/")}${params}`;
-}
-
-// Convert a Rollup module ID (a filesystem path, with optional query string) back to a file URL.
-function modulePathToFileUrl(id) {
-  const [pathname, ...params] = id.split("?");
-  const url = pathToFileURL(pathname);
-
-  url.search = params.join("?");
-
-  return url;
 }
 
 async function checkResourceExists(url) {
@@ -435,7 +425,6 @@ export {
   checkResourceExists,
   mergeResponse,
   modelResource,
-  modulePathToFileUrl,
   normalizePathnameForWindows,
   requestAsObject,
   responseAsObject,
