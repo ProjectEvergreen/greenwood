@@ -12,7 +12,8 @@
  * {
  *   devServer: {
  *    proxy: {
- *      '/post': 'https://jsonplaceholder.typicode.com'
+ *      '/post': 'https://jsonplaceholder.typicode.com',
+ *      '/api': 'https://jsonplaceholder.typicode.com'
  *    }
  *   },
  *   port: 8181,
@@ -21,6 +22,8 @@
  *
  * User Workspace
  * src/
+ *   blog/
+ *     posts.html
  *   index.html
  *   robots.txt
  *   sitemap.xml
@@ -142,6 +145,35 @@ describe("Serve Greenwood With: ", function () {
 
       it("should return the correct response body", function (done) {
         expect(JSON.stringify(data)).to.equal("{}");
+        done();
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1951
+    describe("Serve command with a local page whose route contains a dev proxy path", function () {
+      let response = {};
+      let dom;
+
+      before(async function () {
+        response = await fetch(`${hostname}/blog/posts/`);
+        dom = new JSDOM(await response.clone().text());
+      });
+
+      it("should return a 200 status", function (done) {
+        expect(response.status).to.equal(200);
+        done();
+      });
+
+      it("should return the correct content type", function (done) {
+        expect(response.headers.get("content-type")).to.contain("text/html");
+        done();
+      });
+
+      it("should serve the local page", function (done) {
+        const headings = dom.window.document.querySelectorAll("body h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("Local blog posts page");
         done();
       });
     });
