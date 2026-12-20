@@ -21,6 +21,7 @@
  *   foo/
  *     bar.baz
  *   images/
+ *     link.png
  *     webcomponents.jpg
  *   pages/
  *     index.html
@@ -37,6 +38,7 @@ import fs from "node:fs";
 import glob from "glob-promise";
 import { JSDOM } from "jsdom";
 import path from "node:path";
+import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import {
   getDependencyFiles,
   getOutputTeardownFiles,
@@ -78,6 +80,8 @@ describe("Build Greenwood With: ", function () {
       await runner.setup(outputUrl, { setupFiles: [...geistPackageJson, ...geistFonts] });
       await runner.runCommand(cliUrl, { args: "build" });
     });
+
+    runSmokeTest(["public"], LABEL);
 
     describe("Output for JavaScript / CSS tags and files", function () {
       let dom;
@@ -259,10 +263,17 @@ describe("Build Greenwood With: ", function () {
         describe("inline scratch dir workspace reference", () => {
           const imagePath = `images/link.*.png`;
 
-          it("should have the expected background image from the user's workspace the output directory", async function () {
-            expect(
-              await glob.promise(path.join(fileURLToPath(this.context.publicDir), imagePath)),
-            ).to.have.lengthOf(1);
+          // https://github.com/ProjectEvergreen/greenwood/issues/1891
+          it("should minify the $= selector and reference the bundled image in the inline style", async function () {
+            const images = await glob.promise(
+              path.join(fileURLToPath(this.context.publicDir), imagePath),
+            );
+            const style = dom.window.document.querySelector("head style");
+
+            expect(images).to.have.lengthOf(1);
+            expect(style.textContent).to.contain(
+              `a[href$='.pdf']{background-image:url('/images/${path.basename(images[0])}')}`,
+            );
           });
 
           it("should have the expected background-image url file bundle path in the referenced <style> tag in index.html", async function () {
