@@ -44,21 +44,93 @@ describe("Build Greenwood With: ", function () {
       await runner.runCommand(cliUrl, { args: "build" });
     });
 
-    for (const slug of ["café", "100%", "plain", "c#"]) {
-      it(`should preserve "${slug}" in the output directory and page heading`, async function () {
-        const pageUrl = new URL(`${encodeURIComponent(slug)}/index.html`, this.context.publicDir);
-        const html = await fs.readFile(pageUrl, "utf-8");
-        const headings = new JSDOM(html).window.document.querySelectorAll("body > h2");
+    describe("A static page generated for a non-ASCII slug", function () {
+      let dom;
+      let html;
 
-        expect(html.length).to.be.greaterThan(0);
-        expect(headings.length).to.equal(1);
-        expect(headings[0].textContent).to.equal(slug);
-
-        if (slug === "café") {
-          expect(html).to.not.include("caf%C3%A9");
-        }
+      before(async function () {
+        html = await fs.readFile(new URL("./public/café/index.html", import.meta.url), "utf-8");
+        dom = new JSDOM(html);
       });
-    }
+
+      it("should generate the page at the decoded slug directory", function () {
+        expect(html.length).to.be.greaterThan(0);
+      });
+
+      it("should render the decoded slug param in the page body, not the percent-encoded value", function () {
+        const headings = dom.window.document.querySelectorAll("body > h2");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("café");
+      });
+
+      it("should not leak the percent-encoded slug value into the output", function () {
+        expect(html).to.not.include("caf%C3%A9");
+      });
+    });
+
+    describe("A static page generated for a slug containing a literal percent sign", function () {
+      let dom;
+      let html;
+
+      before(async function () {
+        // 100%25 decodes to a literal "100%" directory on disk
+        html = await fs.readFile(new URL("./public/100%25/index.html", import.meta.url), "utf-8");
+        dom = new JSDOM(html);
+      });
+
+      it("should generate the page at the literal slug directory without crashing the build", function () {
+        expect(html.length).to.be.greaterThan(0);
+      });
+
+      it("should render the literal '%' slug param in the page body verbatim", function () {
+        const headings = dom.window.document.querySelectorAll("body > h2");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("100%");
+      });
+    });
+
+    describe("A static page generated for a plain slug", function () {
+      let dom;
+
+      before(async function () {
+        const html = await fs.readFile(
+          new URL("./public/plain/index.html", import.meta.url),
+          "utf-8",
+        );
+        dom = new JSDOM(html);
+      });
+
+      it("should render the slug param in the page body", function () {
+        const headings = dom.window.document.querySelectorAll("body > h2");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("plain");
+      });
+    });
+
+    describe("A static page generated for a slug containing a '#'", function () {
+      let dom;
+      let html;
+
+      before(async function () {
+        // c%23 decodes to a literal "c#" directory on disk
+        html = await fs.readFile(new URL("./public/c%23/index.html", import.meta.url), "utf-8");
+        dom = new JSDOM(html);
+      });
+
+      it("should generate the page at the literal slug directory without crashing the build", function () {
+        expect(html.length).to.be.greaterThan(0);
+      });
+
+      it("should render the full slug param in the page body", function () {
+        const headings = dom.window.document.querySelectorAll("body > h2");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("c#");
+      });
+    });
   });
 
   after(async function () {
