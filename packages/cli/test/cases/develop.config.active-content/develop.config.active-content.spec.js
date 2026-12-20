@@ -20,6 +20,8 @@
  *    header.js
  *    toc.js
  *   pages/
+ *     api/
+ *       fragment.js
  *     blog/
  *       first-post.html
  *       second-post.html
@@ -169,6 +171,25 @@ describe("Develop Greenwood With: ", function () {
         it("should return a 400 status", function () {
           expect(response.status).to.equal(400);
         });
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1943
+    describe("API route returning an HTML fragment", function () {
+      let response;
+      let body;
+
+      before(async function () {
+        response = await fetch(`${hostname}:${port}/api/fragment`);
+        body = await response.text();
+      });
+
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
+      it("should return the HTML fragment unchanged", function () {
+        expect(body).to.equal("<li>fragment</li>");
       });
     });
 
