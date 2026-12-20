@@ -25,6 +25,19 @@ function createHtmlElement(tagName, attributes = {}, contents = undefined) {
   return element;
 }
 
+// Serialize attributes as-is, since node-html-parser's own quoting drops backslashes.
+function serializeHtmlAttributes(element) {
+  element.rawAttrs = Object.entries(element.rawAttributes)
+    .map(([name, value]) => (value ? `${name}="${value.replace(/"/g, "&quot;")}"` : name))
+    .join(" ");
+}
+
+// Set an attribute without altering the element's other attributes.
+function setHtmlAttribute(element, name, value) {
+  element.setAttribute(name, value);
+  serializeHtmlAttributes(element);
+}
+
 // Append or prepend nodes to the first matching element and serialize the HTML.
 function insertHtml(contents, nodes, selector = "head", prepend = false) {
   const root = parseHtml(contents);
@@ -47,8 +60,16 @@ function removeOptimizationAttributes(contents) {
   const root = parseHtml(contents);
   for (const node of root.querySelectorAll("[data-gwd-opt]")) {
     node.removeAttribute("data-gwd-opt");
+    serializeHtmlAttributes(node);
   }
   return root.toString();
 }
 
-export { parseHtml, setHtmlText, createHtmlElement, insertHtml, removeOptimizationAttributes };
+export {
+  parseHtml,
+  setHtmlText,
+  createHtmlElement,
+  setHtmlAttribute,
+  insertHtml,
+  removeOptimizationAttributes,
+};

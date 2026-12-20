@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import { valid, HTMLElement } from "node-html-parser";
-import { parseHtml, createHtmlElement, insertHtml } from "./html-utils.js";
+import { parseHtml, createHtmlElement, insertHtml, setHtmlAttribute } from "./html-utils.js";
 import { checkResourceExists } from "./resource-utils.js";
 import { Worker } from "node:worker_threads";
 import { asyncFilter } from "./async-utils.js";
@@ -196,8 +196,8 @@ async function mergeContentIntoLayout(
         const attrs = attributes?.length > 0 ? attributes.join(" ") : "";
         const element = new HTMLElement("link", {}, attrs);
 
-        element.setAttribute("rel", "stylesheet");
-        element.setAttribute("href", href);
+        setHtmlAttribute(element, "rel", "stylesheet");
+        setHtmlAttribute(element, "href", href);
 
         return element;
       }),
@@ -243,7 +243,7 @@ async function mergeContentIntoLayout(
         const attrs = attributes?.length > 0 ? attributes.join(" ") : "";
         const element = new HTMLElement("script", {}, attrs);
 
-        element.setAttribute("src", src);
+        setHtmlAttribute(element, "src", src);
 
         return element;
       }),
