@@ -12,7 +12,7 @@
  * import { greenwoodPluginAdapterNetlify } from '@greenwood/plugin-adapter-netlify';
  *
  * {
- *   baseOath: '/my-app',
+ *   basePath: '/my-app',
  *   plugins: [{
  *     greenwoodPluginAdapterNetlify()
  *   }]
@@ -24,6 +24,8 @@
  *   pages/
  *     api/
  *       greeting.js
+ *       product/
+ *         [id].js
  *     blog/
  *       [slug].js
  *     users.js
@@ -69,13 +71,13 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should output the expected number of serverless function zip files", function () {
-        expect(zipFiles.length).to.be.equal(3);
+        expect(zipFiles.length).to.be.equal(4);
       });
 
       it("should output the expected number of serverless function API zip files", function () {
         expect(
           zipFiles.filter((file) => path.basename(file).startsWith("api-")).length,
-        ).to.be.equal(1);
+        ).to.be.equal(2);
       });
 
       it("should output the expected number of serverless function SSR page zip files", function () {
@@ -114,7 +116,7 @@ describe("Build Greenwood With: ", function () {
         );
         const response = await handler(
           {
-            rawUrl: `http://www.example.com/${basePath}api/greeting?name=${param}`,
+            rawUrl: `http://www.example.com${basePath}/api/greeting?name=${param}`,
             httpMethod: "GET",
           },
           {},
@@ -124,6 +126,42 @@ describe("Build Greenwood With: ", function () {
         expect(statusCode).to.be.equal(200);
         expect(headers.get("content-type")).to.be.equal("application/json");
         expect(JSON.parse(body).message).to.be.equal(`Hello ${param}!`);
+      });
+    });
+
+    describe("Dynamic API Route adapter", function () {
+      let apiFunctions;
+
+      before(async function () {
+        apiFunctions = await glob.promise(
+          fileURLToPath(new URL("./api-product--id-.zip", netlifyFunctionsOutputUrl)),
+        );
+      });
+
+      it("should output one API route as a serverless function zip file", function () {
+        expect(apiFunctions.length).to.be.equal(1);
+      });
+
+      it("should pass the product ID from the base path URL to the API handler", async function () {
+        const id = 33;
+        const name = path.basename(apiFunctions[0]).replace(".zip", "");
+
+        await extract(apiFunctions[0], {
+          dir: fileURLToPath(new URL(`${name}/`, netlifyFunctionsOutputUrl)),
+        });
+        const { handler } = await import(
+          new URL(`./${name}/${name}.js`, netlifyFunctionsOutputUrl)
+        );
+        const { statusCode, body } = await handler(
+          {
+            rawUrl: `http://www.example.com${basePath}/api/product/${id}`,
+            httpMethod: "GET",
+          },
+          {},
+        );
+
+        expect(statusCode).to.be.equal(200);
+        expect(body).to.be.equal(`Product id is => ${id}`);
       });
     });
 
@@ -152,7 +190,7 @@ describe("Build Greenwood With: ", function () {
         );
         const response = await handler(
           {
-            rawUrl: `http://www.example.com/${basePath}users/`,
+            rawUrl: `http://www.example.com${basePath}/users/`,
             httpMethod: "GET",
           },
           {},
@@ -218,11 +256,12 @@ describe("Build Greenwood With: ", function () {
         redirectsFileContents = await fs.readFile(new URL("public/_redirects", outputUrl), "utf-8");
       });
 
-      it("should return the expected response when the serverless adapter entry point handler is invoked", async function () {
+      it("should prefix all page and API redirect rules with the base path", function () {
         expect(redirectsFileContents).to.be.equal(
           `${basePath}/blog/:slug /.netlify/functions/blog--slug- 200
 ${basePath}/users/ /.netlify/functions/users 200
 ${basePath}/api/greeting /.netlify/functions/api-greeting 200
+${basePath}/api/product/:id /.netlify/functions/api-product--id- 200
 `,
         );
       });
