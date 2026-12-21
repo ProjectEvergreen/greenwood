@@ -238,22 +238,40 @@ Dedicated port-fallback tests can use `occupyPort`, also exported by _test/serve
 When checking the port embedded in `script#data-client-options`, use `getActiveContentPort` from [test/server.js](./test/server.js). The build-time active-content server uses `devServer.port`, which can differ from the port returned by `startServer` for `serve`. Greenwood writes a warning to stderr only when it selects a fallback port. Collect all chunks before calling the helper so a split warning is parsed correctly.
 
 ```js
+import { expect } from 'chai';
+import { Runner } from 'gallinago';
+import { JSDOM } from 'jsdom';
+import { fileURLToPath } from 'node:url';
 import { getActiveContentPort } from '../../../../../test/server.js';
+import { getOutputTeardownFiles } from '../../../../../test/utils.js';
 
-let activeContentPort;
-
-before(async function() {
+describe('Build with prerendered active content', function() {
+  const cliUrl = new URL('../../../src/bin.js', import.meta.url);
+  const outputUrl = new URL('./', import.meta.url);
+  const runner = new Runner();
   let stderr = '';
 
-  await runner.setup(outputUrl);
-  await runner.runCommand(cliUrl, {
-    args: 'build',
-    onStdErr: (chunk) => {
-      stderr += chunk;
-    },
+  before(async function() {
+    await runner.setup(outputUrl);
+    await runner.runCommand(cliUrl, {
+      args: 'build',
+      onStdErr: (chunk) => {
+        stderr += chunk;
+      },
+    });
   });
 
-  activeContentPort = getActiveContentPort(stderr);
+  it('should embed the selected active-content port in the page', async function() {
+    const indexUrl = new URL('public/index.html', outputUrl);
+    const dom = await JSDOM.fromFile(fileURLToPath(indexUrl));
+    const options = dom.window.document.querySelector('script#data-client-options');
+
+    expect(options.textContent).to.contain(`PORT:${getActiveContentPort(stderr)},`);
+  });
+
+  after(async function() {
+    await runner.teardown(getOutputTeardownFiles(outputUrl));
+  });
 });
 ```
 
