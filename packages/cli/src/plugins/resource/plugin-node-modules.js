@@ -14,7 +14,7 @@ import {
   isPackageResourcePath,
 } from "../../lib/node-modules-utils.js";
 import { walkPackageJson } from "../../lib/walker-package-ranger.js";
-import { parseHtml, createHtmlElement } from "../../lib/html-utils.js";
+import { parseHtml, createHtmlElement, insertHtml } from "../../lib/html-utils.js";
 
 let generatedImportMap;
 const importMapShimUrl = fileUrlToResolvedPrefixPath(
@@ -74,15 +74,16 @@ class NodeModulesResource {
     const { context, config } = this.compilation;
     const { importMaps } = config.polyfills;
     let body = await response.text();
-    const root = parseHtml(body);
 
     if (importMaps) {
+      const root = parseHtml(body);
+
       for (const script of root.querySelectorAll('head script[type="module"]')) {
         script.setAttribute("type", "module-shim");
       }
-    }
 
-    body = root.toString();
+      body = root.toString();
+    }
 
     const { packageJson, packageJsonUrl } = await getPackageJsonForProject(context);
 
@@ -115,14 +116,14 @@ class NodeModulesResource {
 
     body = mergeImportMap(body, generatedImportMap, importMaps);
 
-    const merged = parseHtml(body);
-
     if (importMaps) {
-      merged
-        .querySelector("head")
-        ?.prepend(createHtmlElement("script", { defer: "", src: importMapShimUrl }));
+      body = insertHtml(
+        body,
+        createHtmlElement("script", { defer: "", src: importMapShimUrl }),
+        "head",
+        true,
+      );
     }
-    body = merged.toString();
 
     return new Response(body);
   }

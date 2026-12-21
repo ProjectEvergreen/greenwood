@@ -31,12 +31,14 @@ function insertHtml(contents, nodes, selector = "head", prepend = false) {
   const target = root.querySelector(selector);
   const elements = Array.isArray(nodes) ? nodes : [nodes];
 
-  if (target) {
-    if (prepend) {
-      target.prepend(...elements);
-    } else {
-      target.append(...elements);
-    }
+  if (!target) {
+    return contents;
+  }
+
+  if (prepend) {
+    target.prepend(...elements);
+  } else {
+    target.append(...elements);
   }
 
   return root.toString();
