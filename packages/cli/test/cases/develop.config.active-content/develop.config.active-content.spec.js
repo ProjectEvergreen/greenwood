@@ -26,6 +26,8 @@
  *       first-post.html
  *       second-post.html
  *       index.html
+ *     product/
+ *       [name].js
  *     contact.html
  *     index.html
  *     pricing.html
@@ -102,7 +104,7 @@ describe("Develop Greenwood With: ", function () {
         it("should have the expected content response data", async () => {
           const data = await response.json();
 
-          expect(data.length).to.equal(7);
+          expect(data.length).to.equal(8);
         });
       });
 
@@ -188,8 +190,8 @@ describe("Develop Greenwood With: ", function () {
         expect(response.status).to.equal(200);
       });
 
-      it("should return the HTML fragment unchanged", function () {
-        expect(body).to.equal("<li>fragment</li>");
+      it("should return the HTML fragment unchanged, without interpolating active frontmatter", function () {
+        expect(body).to.equal("<li>${globalThis.page.route}</li>");
       });
     });
 

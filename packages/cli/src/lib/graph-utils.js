@@ -52,9 +52,9 @@ function getMatchingPageByRoute(compilation, route) {
       page.hasStaticParams &&
       page.staticPaths.find((path) => {
         const { segment } = page;
-        const staticRoute = route.replace(`[${segment.key}]`, path.params[segment.key]);
+        const staticRoute = page.route.replace(`[${segment.key}]`, path.params[segment.key]);
 
-        return `${config.basePath}${staticRoute}` === route;
+        return staticRoute === route;
       }),
   );
 
