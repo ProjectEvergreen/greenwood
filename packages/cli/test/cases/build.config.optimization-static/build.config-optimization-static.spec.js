@@ -27,7 +27,6 @@ import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { fileURLToPath } from "node:url";
 
-// https://github.com/ProjectEvergreen/greenwood/issues/1941
 describe("Build Greenwood With: ", function () {
   const LABEL = "Static Optimization Configuration";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
