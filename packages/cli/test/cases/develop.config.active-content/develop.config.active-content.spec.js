@@ -180,7 +180,7 @@ describe("Develop Greenwood With: ", function () {
       let body;
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}/api/fragment`);
+        response = await fetch(`${hostname}/api/fragment`);
         body = await response.text();
       });
 
