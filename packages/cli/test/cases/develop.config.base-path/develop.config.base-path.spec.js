@@ -28,6 +28,7 @@
  *     api/
  *       greeting.js
  *     index.html
+ *     posts-archive.html
  *     users.js
  *   styles/
  *     main.css
@@ -254,6 +255,34 @@ describe("Develop Greenwood With: ", function () {
 
       it("should not proxy the request", function (done) {
         expect(response.status).to.equal(404);
+        done();
+      });
+    });
+
+    describe("Develop command with a local page whose route starts with a dev proxy path", function () {
+      let response = {};
+      let dom;
+
+      before(async function () {
+        response = await fetch(`${hostname}${basePath}/posts-archive/`);
+        dom = new JSDOM(await response.clone().text());
+      });
+
+      it("should return a 200 status", function (done) {
+        expect(response.status).to.equal(200);
+        done();
+      });
+
+      it("should return the correct content type", function (done) {
+        expect(response.headers.get("content-type")).to.contain("text/html");
+        done();
+      });
+
+      it("should serve the local page", function (done) {
+        const headings = dom.window.document.querySelectorAll("body h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("Local posts archive page");
         done();
       });
     });
