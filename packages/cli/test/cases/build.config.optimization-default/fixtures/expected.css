@@ -8,6 +8,12 @@
 
 @import url('https://fonts.googleapis.com/css?family=Raleway&display=swap');
 
+@media print{h1{color:black}}
+
+@layer base{@supports (display:grid){@media screen and (min-width:600px){.grid{display:grid}}}}
+
+@import url('https://fonts.googleapis.com/css?family=Lato&display=swap') screen;
+
 *{margin:0;padding:0;font-family:'Comic Sans',sans-serif;}
 
 body{background-color:green;background-image:url('/images/webcomponents.1079385342.jpg');}
