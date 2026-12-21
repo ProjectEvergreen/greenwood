@@ -40,16 +40,22 @@ import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { occupyPort, startServer, stopServer } from "../../../../../test/server.js";
+import {
+  getActiveContentPort,
+  occupyPort,
+  startServer,
+  stopServer,
+} from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Active Content";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
+  const preferredPort = 1990;
   let hostname;
   let runner;
   let blocker;
-  let buildOutput = "";
+  let activeContentPort;
 
   before(function () {
     this.context = {
@@ -60,18 +66,18 @@ describe("Serve Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
-      blocker = await occupyPort(1990);
+      let stderr = "";
+
+      blocker = await occupyPort(preferredPort);
 
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, {
         args: "build",
-        onStdOut: (message) => {
-          buildOutput += message;
-        },
-        onStdErr: (message) => {
-          buildOutput += message;
+        onStdErr: (chunk) => {
+          stderr += chunk;
         },
       });
+      activeContentPort = getActiveContentPort(stderr, preferredPort);
 
       hostname = await startServer(runner, cliUrl, "serve");
       this.context.hostname = hostname;
@@ -89,9 +95,7 @@ describe("Serve Greenwood With: ", function () {
       });
 
       it("should fall back from the occupied active-content port", function () {
-        expect(buildOutput).to.match(
-          /Active content port 1990 is already in use, using next available port of \d+ instead/,
-        );
+        expect(activeContentPort).to.be.greaterThan(preferredPort);
       });
 
       it("should render data-client content in a dynamic layout using the fallback port", function () {
@@ -116,6 +120,7 @@ describe("Serve Greenwood With: ", function () {
         const optionsScript = dom.window.document.querySelectorAll("script#data-client-options");
 
         expect(optionsScript.length).to.equal(1);
+        expect(optionsScript[0].textContent).to.contain(`PORT:${activeContentPort},`);
       });
 
       it("should have the expected number of prerendered nav links from all pages in the collection", function () {

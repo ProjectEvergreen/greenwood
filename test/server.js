@@ -49,6 +49,17 @@ async function stopServer(runner) {
   await runner.stopCommand();
 }
 
+// The build only reports the active-content port when it falls back.
+function getActiveContentPort(buildOutput, preferredPort = 1984) {
+  const fallback = buildOutput.match(
+    new RegExp(
+      `Active content port ${preferredPort} is already in use, using next available port of (\\d+) instead`,
+    ),
+  );
+
+  return fallback ? Number(fallback[1]) : preferredPort;
+}
+
 // Configurable port-fallback tests reserve an OS-assigned port. Regressions for
 // fixed defaults wait for another test's server to release the port.
 async function occupyPort(port = 0) {
@@ -90,4 +101,4 @@ async function occupyPort(port = 0) {
   }
 }
 
-export { startServer, stopServer, occupyPort };
+export { startServer, stopServer, getActiveContentPort, occupyPort };

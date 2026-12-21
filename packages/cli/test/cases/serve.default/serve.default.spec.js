@@ -91,7 +91,8 @@ describe("Serve Greenwood With: ", function () {
         const optionsScript = dom.window.document.querySelectorAll("script#data-client-options");
 
         expect(optionsScript.length).to.equal(1);
-        expect(optionsScript[0].textContent).to.match(/PORT:\d+/);
+        // This static build doesn't start an active-content server, so it keeps the default port.
+        expect(optionsScript[0].textContent).to.contain("PORT:1984,");
         expect(optionsScript[0].textContent).to.contain('PRERENDER:"false"');
       });
     });

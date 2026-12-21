@@ -33,6 +33,7 @@
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
+import { getActiveContentPort } from "../../../../../test/server.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { fileURLToPath } from "node:url";
@@ -41,6 +42,7 @@ describe("Build Greenwood With: ", function () {
   const LABEL = "Prerender Configuration turned on using Content As Data collections";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
+  let activeContentPort;
   let runner;
 
   before(function () {
@@ -52,8 +54,17 @@ describe("Build Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
+      let stderr = "";
+
       await runner.setup(outputUrl);
-      await runner.runCommand(cliUrl, { args: "build" });
+      await runner.runCommand(cliUrl, {
+        args: "build",
+        onStdErr: (chunk) => {
+          stderr += chunk;
+        },
+      });
+
+      activeContentPort = getActiveContentPort(stderr);
     });
 
     runSmokeTest(["public", "index"], LABEL);
@@ -96,7 +107,7 @@ describe("Build Greenwood With: ", function () {
         it("should have a <script> tag that captures content as data related options", function () {
           expect(optionsScript.length).to.equal(1);
 
-          expect(optionsScript[0].textContent).to.match(/PORT:\d+/);
+          expect(optionsScript[0].textContent).to.contain(`PORT:${activeContentPort},`);
           expect(optionsScript[0].textContent).to.contain('PRERENDER:"true"');
         });
       });

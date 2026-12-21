@@ -123,6 +123,8 @@ Below are some tips to help with running / debugging tests:
 
 ### Writing Tests
 
+Register any Chai plugins in each spec that uses them. Mocha can run files in different workers, so a spec that uses `rejectedWith` must register `chai-as-promised` itself. See the [missing build output test](./packages/cli/test/cases/serve.default.error/serve.default.error.spec.js) for an example.
+
 Test cases follow a convention starting with the command (e.g. `build`) and the capability and features being tested, like configuration with a particular option (e.g. `port`):
 
 ```shell
@@ -230,6 +232,32 @@ For `serve` tests, run `await runner.runCommand(cliUrl, { args: 'build' })` firs
 Always stop the server **before** tearing down its output so it releases its files before cleanup. Give each integration spec its own fixture directory to keep setup, build output, and teardown isolated from other test files.
 
 Dedicated port-fallback tests can use `occupyPort`, also exported by _test/server.js_, to deliberately reserve a port. `await occupyPort()` reserves an OS-assigned port; read it with `blocker.address().port` and pass that port to the fixture's configuration. Use `await occupyPort(4000)` when testing a specific default port. Keep the blocker open while Greenwood starts, then close it with `await new Promise((resolve) => blocker.close(resolve))` during cleanup. Restore any environment variables used to configure the fixture after the test.
+
+#### Build-time active content
+
+When checking the port embedded in `script#data-client-options`, use `getActiveContentPort` from [test/server.js](./test/server.js). The build-time active-content server uses `devServer.port`, which can differ from the port returned by `startServer` for `serve`. Greenwood writes a warning to stderr only when it selects a fallback port. Collect all chunks before calling the helper so a split warning is parsed correctly.
+
+```js
+import { getActiveContentPort } from '../../../../../test/server.js';
+
+let activeContentPort;
+
+before(async function() {
+  let stderr = '';
+
+  await runner.setup(outputUrl);
+  await runner.runCommand(cliUrl, {
+    args: 'build',
+    onStdErr: (chunk) => {
+      stderr += chunk;
+    },
+  });
+
+  activeContentPort = getActiveContentPort(stderr);
+});
+```
+
+The helper returns the fallback port if reported, otherwise the preferred port. It defaults to `1984`, as in the [prerender collections test](./packages/cli/test/cases/build.config.prerender-collections/build.config.prerender-collections.spec.js). For a custom `devServer.port`, pass it as the second argument, as in the [active content serve test](./packages/cli/test/cases/serve.config.active-content/serve.config.active-content.spec.js).
 
 ### Custom Loaders
 
