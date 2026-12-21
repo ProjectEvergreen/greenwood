@@ -229,7 +229,7 @@ describe("Develop Greenwood With: ", function () {
       let dom;
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}${basePath}/artists/one/`, {
+        response = await fetch(`${hostname}${basePath}/artists/one/`, {
           headers: {
             accept: "text/html",
           },
