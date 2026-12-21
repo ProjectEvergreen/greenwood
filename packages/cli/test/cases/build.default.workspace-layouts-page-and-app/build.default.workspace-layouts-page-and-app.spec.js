@@ -29,6 +29,7 @@
  *     app.html
  *     page.html
  *   pages/
+ *     about.html
  *     index.html
  */
 import { expect } from "chai";
@@ -189,6 +190,30 @@ describe("Build Greenwood With: ", function () {
         it("should have 1 <style> tag in the <body>", function () {
           expect(styleTags.length).to.equal(1);
         });
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1963
+    describe("<body> tag attributes", function () {
+      it("should keep the page's <body> attributes", async function () {
+        const dom = await JSDOM.fromFile(
+          fileURLToPath(new URL("index.html", this.context.publicDir)),
+        );
+        const body = dom.window.document.querySelector("body");
+
+        expect(body.getAttribute("class")).to.equal("home-page");
+        expect(body.getAttribute("id")).to.equal("top");
+      });
+
+      it("should use the app layout's <body> attributes for a page without any", async function () {
+        const dom = await JSDOM.fromFile(
+          fileURLToPath(new URL("about/index.html", this.context.publicDir)),
+        );
+        const body = dom.window.document.querySelector("body");
+
+        expect(body.getAttribute("class")).to.equal("theme-dark");
+        expect(body.getAttribute("data-turbo")).to.equal("false");
+        expect(body.querySelector("h1").textContent).to.equal("About page");
       });
     });
   });
