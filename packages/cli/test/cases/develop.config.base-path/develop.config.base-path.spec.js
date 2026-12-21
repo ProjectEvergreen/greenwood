@@ -280,7 +280,7 @@ describe("Develop Greenwood With: ", function () {
       let response = {};
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}/posts?id=7`);
+        response = await fetch(`${hostname}/posts?id=7`);
       });
 
       it("should not proxy the request", function (done) {
