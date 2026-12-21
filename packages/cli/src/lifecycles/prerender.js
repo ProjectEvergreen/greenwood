@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import { Worker } from "node:worker_threads";
-import { parseHtml, setHtmlAttribute } from "../lib/html-utils.js";
+import { parseHtml } from "../lib/html-utils.js";
 import {
   checkResourceExists,
   trackResourcesForRoute,
@@ -240,7 +240,7 @@ async function preRenderCompilationCustom(compilation, customPrerender) {
       ) {
         script.remove();
       } else if (importMaps && type === "module-shim") {
-        setHtmlAttribute(script, "type", "module");
+        script.setAttribute("type", "module");
       }
     }
 

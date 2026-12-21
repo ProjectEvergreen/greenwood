@@ -11,12 +11,7 @@ import { requestAsObject } from "../../lib/resource-utils.js";
 import { getMatchingDynamicSsrRoute, getParamsFromSegment } from "../../lib/url-utils.js";
 import { getMatchingPageByRoute } from "../../lib/graph-utils.js";
 import { Worker } from "node:worker_threads";
-import {
-  parseHtml,
-  createHtmlElement,
-  setHtmlAttribute,
-  setHtmlText,
-} from "../../lib/html-utils.js";
+import { parseHtml, createHtmlElement, setHtmlText } from "../../lib/html-utils.js";
 
 class StandardHtmlResource {
   constructor(compilation) {
@@ -201,7 +196,7 @@ class StandardHtmlResource {
           if (!optimizationAttr && (optimization === "default" || optimization === "none")) {
             const optimizedFilePath = `${basePath}/${optimizedFileName}`;
 
-            setHtmlAttribute(tag, "src", optimizedFilePath);
+            tag.setAttribute("src", optimizedFilePath);
             root.querySelector("head")?.prepend(
               createHtmlElement("link", {
                 rel: "modulepreload",
@@ -228,7 +223,7 @@ class StandardHtmlResource {
           if (optimizationAttr !== "inline" && optimization !== "inline") {
             const optimizedFilePath = `${basePath}/${optimizedFileName}`;
 
-            setHtmlAttribute(tag, "href", optimizedFilePath);
+            tag.setAttribute("href", optimizedFilePath);
 
             if (!tag.closest("noscript")) {
               root.querySelector("head")?.prepend(

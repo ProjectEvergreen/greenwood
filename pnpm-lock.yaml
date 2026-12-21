@@ -384,8 +384,8 @@ importers:
         specifier: ^0.9.1
         version: 0.9.3
       node-html-parser:
-        specifier: ^7.0.1
-        version: 7.1.0
+        specifier: ^8.0.4
+        version: 8.0.4
       rollup:
         specifier: ^4.59.0
         version: 4.71.1
@@ -601,8 +601,8 @@ importers:
         specifier: ^3.0.0
         version: 3.2.1
       node-html-parser:
-        specifier: ^7.0.1
-        version: 7.1.0
+        specifier: ^8.0.4
+        version: 8.0.4
     devDependencies:
       '@greenwood/cli':
         specifier: workspace:*
@@ -657,8 +657,8 @@ importers:
         specifier: ^1.9.0
         version: 1.9.0
       node-html-parser:
-        specifier: ^7.0.1
-        version: 7.1.0
+        specifier: ^8.0.4
+        version: 8.0.4
       wc-compiler:
         specifier: ~0.24.0
         version: 0.24.0
@@ -670,8 +670,8 @@ importers:
   packages/plugin-import-text:
     dependencies:
       node-html-parser:
-        specifier: ^7.0.1
-        version: 7.1.0
+        specifier: ^8.0.4
+        version: 8.0.4
     devDependencies:
       '@greenwood/cli':
         specifier: workspace:*
@@ -6045,6 +6045,10 @@ packages:
     resolution: {integrity: sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==}
     engines: {node: '>=0.12'}
 
+  entities@8.1.0:
+    resolution: {integrity: sha512-kxL7msIffSuh9aaFAMD7rxAIuTRMAHMeBtgHW2yUdWw732ZNh4MehkF2gdjvtdmikkaIP9bFDDJOPlsvm7avrA==}
+    engines: {node: '>=20.19.0'}
+
   entities@9.0.0:
     resolution: {integrity: sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==}
     engines: {node: '>=20.19.0'}
@@ -7091,10 +7095,6 @@ packages:
 
   hastscript@9.0.3:
     resolution: {integrity: sha512-1ALZXSmCGmW3h8AMz4R4+QKSKFi7sNgXLVwmwB8FYVtl1CwQ3WDkSAEY/d5tp1g/vbQgq2s1WlHgfO3jbw1TsA==}
-
-  he@1.2.0:
-    resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
-    hasBin: true
 
   hexer@1.5.0:
     resolution: {integrity: sha512-dyrPC8KzBzUJ19QTIo1gXNqIISRXQ0NwteW6OeQHRN4ZuZeHkdODfj0zHBdOlHbRY8GqbqK57C9oWSvQZizFsg==}
@@ -8752,8 +8752,8 @@ packages:
     engines: {node: ^20.17.0 || >=22.9.0}
     hasBin: true
 
-  node-html-parser@7.1.0:
-    resolution: {integrity: sha512-iJo8b2uYGT40Y8BTyy5ufL6IVbN8rbm/1QK2xffXU/1a/v3AAa0d1YAoqBNYqaS4R/HajkWIpIfdE6KcyFh1AQ==}
+  node-html-parser@8.0.4:
+    resolution: {integrity: sha512-w2YxujN/TqrSIWGVNW/fVgKKfAyQeHMXCvnKZI0owLnfP0tfjdLecUoy9zhOMZGoEFk6eP5qSDyvUarjPl3bwQ==}
 
   node-int64@0.4.0:
     resolution: {integrity: sha512-O5lz91xSOeoXP6DulyHfllpq+Eg00MWitZIbtPfoSEvqIHdl5gfcY6hYzDWnj0qD5tz52PI08u9qUvSVeUBeHw==}
@@ -17421,6 +17421,8 @@ snapshots:
 
   entities@6.0.1: {}
 
+  entities@8.1.0: {}
+
   entities@9.0.0: {}
 
   env-paths@2.2.1: {}
@@ -18806,8 +18808,6 @@ snapshots:
       hast-util-parse-selector: 4.0.0
       property-information: 7.2.0
       space-separated-tokens: 2.0.2
-
-  he@1.2.0: {}
 
   hexer@1.5.0:
     dependencies:
@@ -21044,10 +21044,10 @@ snapshots:
       undici: 6.29.2
       which: 6.0.1
 
-  node-html-parser@7.1.0:
+  node-html-parser@8.0.4:
     dependencies:
       css-select: 5.2.2
-      he: 1.2.0
+      entities: 8.1.0
 
   node-int64@0.4.0: {}
 

@@ -7,7 +7,7 @@ import fs from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { findPackageJSON } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { parseHtml, createHtmlElement, setHtmlAttribute, setHtmlText } from "./html-utils.js";
+import { parseHtml, createHtmlElement, setHtmlText } from "./html-utils.js";
 import {
   resolve,
   packageExportsResolve,
@@ -241,7 +241,7 @@ function mergeImportMap(html = "", { imports = {}, scopes = {} } = {}, shouldShi
 
   if (script) {
     setHtmlText(script, contents);
-    setHtmlAttribute(script, "type", shouldShim ? "importmap-shim" : "importmap");
+    script.setAttribute("type", shouldShim ? "importmap-shim" : "importmap");
   } else {
     root.querySelector("head")?.prepend(
       createHtmlElement(

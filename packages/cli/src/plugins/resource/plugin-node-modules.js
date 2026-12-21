@@ -14,7 +14,7 @@ import {
   isPackageResourcePath,
 } from "../../lib/node-modules-utils.js";
 import { walkPackageJson } from "../../lib/walker-package-ranger.js";
-import { parseHtml, createHtmlElement, setHtmlAttribute } from "../../lib/html-utils.js";
+import { parseHtml, createHtmlElement } from "../../lib/html-utils.js";
 
 let generatedImportMap;
 const importMapShimUrl = fileUrlToResolvedPrefixPath(
@@ -78,7 +78,7 @@ class NodeModulesResource {
 
     if (importMaps) {
       for (const script of root.querySelectorAll('head script[type="module"]')) {
-        setHtmlAttribute(script, "type", "module-shim");
+        script.setAttribute("type", "module-shim");
       }
     }
 
