@@ -162,9 +162,14 @@ async function executePageScripts(compilation, workerPrerender, pool, page, html
 async function preRenderCompilationWorker(compilation, workerPrerender) {
   const staticPages = getStaticPages(compilation);
   const pages = getPrerenderPages(compilation).filter((page) => staticPages.includes(page));
+
+  if (pages.length === 0) {
+    return;
+  }
+
   const { context, config } = compilation;
   const pool = new WorkerPool(
-    config.concurrency,
+    Math.min(config.concurrency, pages.length),
     new URL("../lib/ssr-route-worker.js", import.meta.url),
   );
 
