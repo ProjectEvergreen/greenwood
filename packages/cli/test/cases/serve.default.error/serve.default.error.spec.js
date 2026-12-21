@@ -14,9 +14,12 @@
  * User Workspace
  * Greenwood default
  */
-import { expect } from "chai";
+import { expect, use } from "chai";
+import chaiAsPromised from "chai-as-promised";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+
+use(chaiAsPromised);
 
 describe("Serve Greenwood With: ", function () {
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);

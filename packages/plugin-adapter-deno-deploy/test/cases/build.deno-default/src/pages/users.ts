@@ -9,7 +9,7 @@ export default class UsersPage extends HTMLElement {
 
     this.innerHTML = `
       <h1>Users</h1>
-      <app-card title="${name}" thumbnail="${imageUrl}"></app-card>
+      <artist-card title="${name}" thumbnail="${imageUrl}"></artist-card>
     `;
   }
 }

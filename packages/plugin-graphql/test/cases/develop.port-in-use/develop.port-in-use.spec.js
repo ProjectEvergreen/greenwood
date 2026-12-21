@@ -9,7 +9,7 @@
  * greenwood develop
  */
 import { expect } from "chai";
-import net from "node:net";
+import { occupyPort, stopServer } from "../../../../../test/server.js";
 import { Runner } from "gallinago";
 
 describe("Develop Greenwood With: ", function () {
@@ -29,14 +29,7 @@ describe("Develop Greenwood With: ", function () {
   describe(LABEL, function () {
     before(async function () {
       for (const port of [preferredPort, preferredPort + 1]) {
-        const blocker = net.createServer();
-
-        blockers.push(blocker);
-
-        await new Promise((resolve, reject) => {
-          blocker.once("error", reject);
-          blocker.listen(port, resolve);
-        });
+        blockers.push(await occupyPort(port));
       }
 
       await runner.setup(outputUrl);
@@ -113,9 +106,7 @@ describe("Develop Greenwood With: ", function () {
   });
 
   after(async function () {
-    if (runner.childProcess?.exitCode === null && runner.childProcess?.signalCode === null) {
-      await runner.stopCommand();
-    }
+    await stopServer(runner);
     for (const blocker of blockers) {
       if (blocker.listening) {
         await new Promise((resolve) => blocker.close(resolve));
