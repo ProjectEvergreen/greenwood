@@ -15,6 +15,8 @@
  *  src/
  *   pages/
  *     api/
+ *       order/
+ *         [123-id].ts
  *       product/
  *         [product-id].ts
  *     blog/
@@ -202,6 +204,21 @@ describe("Serve Greenwood With: ", function () {
 
       it("should have the expected output for the page", function () {
         expect(body).to.equal(`Product id is => ${id}`);
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("An API route with a dynamic route segment name starting with a digit", function () {
+      const id = "2";
+      let body;
+
+      before(async function () {
+        const response = await fetch(`${hostname}/api/order/${id}`);
+        body = await response.clone().text();
+      });
+
+      it("should have the expected output for the page", function () {
+        expect(body).to.equal(`Order id is => ${id}`);
       });
     });
   });

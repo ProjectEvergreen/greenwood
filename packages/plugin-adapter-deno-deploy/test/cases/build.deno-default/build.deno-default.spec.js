@@ -119,7 +119,7 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
     expect(server).to.include('from "../public/api/nested-endpoint.js"');
     expect(server).to.include('pathname: "/my-app/users/"');
     expect(server).to.include('pathname: "/my-app/api/greeting"');
-    expect(server).to.include('pathname: "/my-app/api/product/:product_id"');
+    expect(server).to.include('pathname: "/my-app/api/product/:param"');
     expect(server).to.include('pathname: "/my-app/api/nested/endpoint"');
     expect(server).to.include('urlRoot: "my-app"');
     expect(server).to.include("jsr:@std/http@1.1.3/file-server");

@@ -1,8 +1,6 @@
-// URLPattern group names have to be identifiers, so a segment like [product-id] is matched
-// with the group product_id and params map it back to the full key
-// https://github.com/ProjectEvergreen/greenwood/issues/1955
+// URLPattern group names have to be identifiers, params map the group back to the original key
 function getSegmentGroupName(key) {
-  return key.replace(/\W/g, "_");
+  return /^[A-Za-z_]\w*$/.test(key) ? key : "param";
 }
 
 // get the dynamic segments from a dynamic route, e.g. pages/blog/[slug].js

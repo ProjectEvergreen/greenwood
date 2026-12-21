@@ -70,7 +70,7 @@ describe("Build Greenwood With: Cloudflare adapter and dynamic routing", functio
       expect(source).to.include(`./${module}`);
     }
     expect(source).to.include('pathname: "/blog/:slug"');
-    expect(source).to.include('pathname: "/api/product/:product_id"');
+    expect(source).to.include('pathname: "/api/product/:param"');
   });
 
   it("should pass path parameters to a dynamic SSR route", async function () {
