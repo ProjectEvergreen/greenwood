@@ -147,6 +147,11 @@ async function mergeContentIntoLayout(
       parentRoot?.querySelector("html")?.rawAttrs ||
       "";
 
+    const bodyAttributes =
+      childRoot.querySelector("body")?.rawAttrs ||
+      parentRoot?.querySelector("body")?.rawAttrs ||
+      "";
+
     const mergedMeta = [
       ...((parentRoot && parentRoot?.querySelectorAll("head > meta")) ?? []),
       ...[...((childRoot && childRoot.querySelectorAll("head > meta")) || [])],
@@ -289,7 +294,7 @@ async function mergeContentIntoLayout(
       head.appendChild(node);
     }
 
-    const body = createHtmlElement("body");
+    const body = new HTMLElement("body", {}, bodyAttributes);
 
     body.append(...parseHtml(finalBody).childNodes);
     html.append(head, body);
