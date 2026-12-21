@@ -3,7 +3,7 @@
  * Run Greenwood with SSR routes and API route that use dynamic file-based routing.
  *
  * User Result
- * Should serve a Greenwood project that can handle dynamic segments in page and API routes.
+ * Should handle dynamic page and API routes and give exact static page matches precedence.
  *
  * User Command
  * greenwood serve
@@ -21,6 +21,7 @@
  *       [slug].ts
  *     product/
  *       [name].js
+ *       special.html
  *     [json].js
  */
 import { expect } from "chai";
@@ -86,11 +87,37 @@ describe("Serve Greenwood With: ", function () {
         dom = new JSDOM(body);
       });
 
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
       it("should have the expected output for the page", function () {
         const headings = dom.window.document.querySelectorAll("h1");
 
         expect(headings.length).to.equal(1);
         expect(headings[0].textContent).to.equal(name);
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1895
+    describe("A static page in the same directory as an SSR page with a dynamic route segment", function () {
+      let response;
+      let dom;
+
+      before(async function () {
+        response = await fetch(`${hostname}/product/special/`);
+        dom = new JSDOM(await response.text());
+      });
+
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
+      it("should return the static page content", function () {
+        const headings = dom.window.document.querySelectorAll("body > h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("Special Product");
       });
     });
 
