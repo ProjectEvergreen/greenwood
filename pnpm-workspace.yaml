@@ -9,13 +9,13 @@ overrides:
 
 allowBuilds:
   "@apollo/protobufjs": false
-  "@netlify/esbuild": true
-  "@parcel/watcher": true
+  "@netlify/esbuild": false
+  "@parcel/watcher": false
   core-js: false
-  esbuild: true
+  esbuild: false
   netlify-cli: false
-  nx: true
+  nx: false
   protobufjs: false
   puppeteer: true
-  unix-dgram: true
-  workerd: true
+  unix-dgram: false
+  workerd: false
