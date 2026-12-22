@@ -1,0 +1,20 @@
+packages:
+  - "packages/*"
+  - "www"
+
+overrides:
+  yauzl: "3.3.1"
+  yargs: "^18.0.0"
+
+allowBuilds:
+  "@apollo/protobufjs": false
+  "@netlify/esbuild": true
+  "@parcel/watcher": true
+  core-js: false
+  esbuild: true
+  netlify-cli: false
+  nx: true
+  protobufjs: false
+  puppeteer: true
+  unix-dgram: true
+  workerd: true

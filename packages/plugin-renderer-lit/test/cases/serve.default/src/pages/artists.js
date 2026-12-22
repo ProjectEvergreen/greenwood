@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { html } from "lit";
-import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import "../components/greeting.js";
 
 // prettier-ignore

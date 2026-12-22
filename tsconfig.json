@@ -9,7 +9,7 @@
     "checkJs": true,
     "experimentalDecorators": true,
     "skipLibCheck": true,
-    "types": ["acorn", "acorn-walk", "mocha"],
+    "types": ["mocha"],
     "jsx": "preserve",
     "jsxImportSource": "wc-compiler"
   },

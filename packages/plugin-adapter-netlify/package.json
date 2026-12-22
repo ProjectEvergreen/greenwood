@@ -43,7 +43,7 @@
     "zip-a-folder": "^2.0.0"
   },
   "devDependencies": {
-    "@greenwood/cli": "^0.35.2",
+    "@greenwood/cli": "workspace:*",
     "extract-zip": "^2.0.1"
   }
 }

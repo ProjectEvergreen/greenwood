@@ -32,20 +32,22 @@ jobs:
       - uses: pnpm/action-setup@v6
         name: Install pnpm
         with:
-          version: latest
+          cache: true
       - name: Installing project dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
         run: |
-          yarn install --frozen-lockfile --network-timeout 1000000
+          pnpm install --frozen-lockfile
       - name: Install Chrome from Puppeteer
         # manually install chrome binary
         run: |
-          node ./node_modules/puppeteer/lib/puppeteer/node/cli.js browsers install chrome
+          pnpm exec puppeteer browsers install chrome
       - name: Test
         run: |
-          yarn test
+          pnpm test
       - name: Build
         run: |
-          yarn clean && yarn build
+          pnpm clean && pnpm build
       - name: Upload Node crash dumps
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4

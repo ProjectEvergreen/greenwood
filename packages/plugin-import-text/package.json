@@ -41,7 +41,7 @@
     "node-html-parser": "^7.0.1"
   },
   "devDependencies": {
-    "@greenwood/cli": "^0.35.2",
+    "@greenwood/cli": "workspace:*",
     "@spectrum-web-components/styles": "^1.0.1"
   }
 }

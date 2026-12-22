@@ -13,23 +13,24 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: yarn
 
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-          cache-hash: ${{ hashFiles('yarn.lock') }}
+          cache-hash: ${{ hashFiles('pnpm-lock.yaml') }}
 
       - uses: pnpm/action-setup@v6
         name: Install pnpm
         with:
-          version: latest
+          cache: true
 
       - name: Installing project dependencies
-        run: yarn install --frozen-lockfile --network-timeout 1000000
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+        run: pnpm install --frozen-lockfile
 
       - name: Install Chrome from Puppeteer
-        run: node ./node_modules/puppeteer/lib/puppeteer/node/cli.js browsers install chrome
+        run: pnpm exec puppeteer browsers install chrome
 
       - name: Test
         run: deno task test:deno

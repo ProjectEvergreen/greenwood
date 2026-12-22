@@ -19,25 +19,27 @@ jobs:
       - uses: pnpm/action-setup@v6
         name: Install pnpm
         with:
-          version: latest
+          cache: true
       - name: Installing project dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
         run: |
-          yarn install --frozen-lockfile
+          pnpm install --frozen-lockfile
       - name: Install Chrome from Puppeteer
         run: |
           bash ./.github/workflows/chromium-lib-install.sh
       - name: Lint
         run: |
-          yarn lint
+          pnpm lint
       - name: Check Formatting
         run: |
-          yarn run format:check
+          pnpm run format:check
       - name: Test
         run: |
-          yarn test
+          pnpm test
       - name: Build
         run: |
-          yarn clean && yarn build
+          pnpm clean && pnpm build
       - name: Commitlint Check
         if: github.event_name == 'push'
-        run: yarn commit:lint
+        run: pnpm commit:lint

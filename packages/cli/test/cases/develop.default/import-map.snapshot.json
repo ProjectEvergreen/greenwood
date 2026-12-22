@@ -18634,5 +18634,18 @@
   "signal-polyfill/dist/signal.d.ts": "/~/Users/owenbuckley/Workspace/project-evergreen/greenwood/node_modules/signal-polyfill/dist/signal.d.ts",
   "signal-polyfill/dist/signal.d.ts.map": "/~/Users/owenbuckley/Workspace/project-evergreen/greenwood/node_modules/signal-polyfill/dist/signal.d.ts.map",
   "signal-polyfill/dist/wrapper.d.ts": "/~/Users/owenbuckley/Workspace/project-evergreen/greenwood/node_modules/signal-polyfill/dist/wrapper.d.ts",
-  "signal-polyfill/dist/wrapper.d.ts.map": "/~/Users/owenbuckley/Workspace/project-evergreen/greenwood/node_modules/signal-polyfill/dist/wrapper.d.ts.map"
+  "signal-polyfill/dist/wrapper.d.ts.map": "/~/Users/owenbuckley/Workspace/project-evergreen/greenwood/node_modules/signal-polyfill/dist/wrapper.d.ts.map",
+  "@types/react/package.json": "/~/node_modules/@types/react/package.json",
+  "@spectrum-css/tokens": "/~/node_modules/@spectrum-css/tokens/dist/css/index.css",
+  "@spectrum-css/tokens/CHANGELOG.md": "/~/node_modules/@spectrum-css/tokens/CHANGELOG.md",
+  "@spectrum-css/tokens/README.md": "/~/node_modules/@spectrum-css/tokens/README.md",
+  "@spectrum-css/tokens/dist/css/dark-vars.css": "/~/node_modules/@spectrum-css/tokens/dist/css/dark-vars.css",
+  "@spectrum-css/tokens/dist/css/global-vars.css": "/~/node_modules/@spectrum-css/tokens/dist/css/global-vars.css",
+  "@spectrum-css/tokens/dist/css/index.css": "/~/node_modules/@spectrum-css/tokens/dist/css/index.css",
+  "@spectrum-css/tokens/dist/css/large-vars.css": "/~/node_modules/@spectrum-css/tokens/dist/css/large-vars.css",
+  "@spectrum-css/tokens/dist/css/light-vars.css": "/~/node_modules/@spectrum-css/tokens/dist/css/light-vars.css",
+  "@spectrum-css/tokens/dist/css/medium-vars.css": "/~/node_modules/@spectrum-css/tokens/dist/css/medium-vars.css",
+  "@spectrum-css/tokens/dist/index.css": "/~/node_modules/@spectrum-css/tokens/dist/css/index.css",
+  "@spectrum-css/tokens/dist/json/tokens.json": "/~/node_modules/@spectrum-css/tokens/dist/json/tokens.json",
+  "@spectrum-css/tokens/package.json": "/~/node_modules/@spectrum-css/tokens/package.json"
 }

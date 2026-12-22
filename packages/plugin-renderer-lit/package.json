@@ -45,7 +45,7 @@
     "@lit-labs/ssr-dom-shim": "^1.6.0"
   },
   "devDependencies": {
-    "@greenwood/cli": "^0.35.2",
+    "@greenwood/cli": "workspace:*",
     "lit": "^3.3.3"
   }
 }
