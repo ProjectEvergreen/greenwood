@@ -39,6 +39,9 @@ yarn add @greenwood/cli --dev
 
 # pnpm
 pnpm add -D @greenwood/cli
+
+# Deno
+deno add --dev npm:@greenwood/cli npm:@rollup/wasm-node@^4.59.0
 ```
 
 Then in your _package.json_, add the `type` field and `scripts` for the CLI:
@@ -63,7 +66,7 @@ All of our documentation is on our [website](https://www.greenwoodjs.dev/), whic
 
 ## Contributing
 
-We would love your [contribution](.github/CONTRIBUTING.md) to Greenwood!  To get involved, you can check out our issue tracker for the ["good first issue" label](https://github.com/ProjectEvergreen/greenwood/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22), reach out to us on [Discord](https://discord.gg/bsy9jvWh), or start a discussion in our [GitHub repo](https://github.com/ProjectEvergreen/www.greenwoodjs.dev).
+We would love your [contribution](./CONTRIBUTING.md) to Greenwood!  To get involved, you can check out our issue tracker for the ["good first issue" label](https://github.com/ProjectEvergreen/greenwood/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22), reach out to us on [Discord](https://discord.gg/bsy9jvWh), or start a discussion in our [GitHub repo](https://github.com/ProjectEvergreen/www.greenwoodjs.dev).
 
 ## License
 
