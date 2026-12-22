@@ -156,7 +156,7 @@ const readAndMergeConfig = async () => {
       typeof optimization === "string" &&
       optimizations.indexOf(optimization.toLowerCase()) >= 0
     ) {
-      customConfig.optimization = optimization;
+      customConfig.optimization = optimization.toLowerCase();
     } else if (optimization) {
       return Promise.reject(
         `Configuration error: provided optimization "${optimization}" is not supported.  Please use one of: ${optimizations.join(", ")}.`,
