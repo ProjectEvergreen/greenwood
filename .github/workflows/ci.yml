@@ -22,6 +22,7 @@ jobs:
           cache: true
       - name: Installing project dependencies
         env:
+          # We install Chrome manually in the next step.
           PUPPETEER_SKIP_DOWNLOAD: "true"
         run: |
           pnpm install --frozen-lockfile
