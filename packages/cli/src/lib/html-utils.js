@@ -14,9 +14,14 @@ function setHtmlText(element, contents) {
 }
 
 // Create an element with attributes and optional raw-text contents.
+// Attributes can be an object, or a raw string (e.g. `rawAttrs`) to keep them exactly as authored.
 function createHtmlElement(tagName, attributes = {}, contents = undefined) {
-  const element = new HTMLElement(tagName, {});
-  element.setAttributes(attributes);
+  const isRawAttributes = typeof attributes === "string";
+  const element = new HTMLElement(tagName, {}, isRawAttributes ? attributes : "");
+
+  if (!isRawAttributes) {
+    element.setAttributes(attributes);
+  }
 
   if (contents !== undefined) {
     setHtmlText(element, contents);
