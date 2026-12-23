@@ -433,13 +433,11 @@ async function getHybridServer(compilation) {
         pathname,
       );
       const matchingRouteWithSegment = getMatchingDynamicSsrRoute(compilation, pathname) || {};
-      const dynamicPage = matchingRoute.isSSR ? matchingRoute : matchingRouteWithSegment;
+      const dynamicPage = matchingRoute.route ? matchingRoute : matchingRouteWithSegment;
       const isDynamicRoute = dynamicPage.isSSR && !isStaticPage(dynamicPage, config);
 
       if (isDynamicRoute) {
-        const entryPointUrl = new URL(
-          matchingRoute?.outputHref ?? matchingRouteWithSegment.outputHref,
-        );
+        const entryPointUrl = new URL(dynamicPage.outputHref);
         const params =
           matchingRouteWithSegment && matchingRouteWithSegment.segment
             ? getParamsFromSegment(compilation, matchingRouteWithSegment.segment, pathname)

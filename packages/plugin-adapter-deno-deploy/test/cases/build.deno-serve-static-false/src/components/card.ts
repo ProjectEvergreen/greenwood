@@ -18,4 +18,4 @@ export default class Card extends HTMLElement {
   }
 }
 
-customElements.define("app-card", Card);
+customElements.define("album-card", Card);

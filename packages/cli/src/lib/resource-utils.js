@@ -11,6 +11,26 @@ import { asyncMap } from "./async-utils.js";
 
 const IMPORT_MAP_RESOLVED_PREFIX = "/~";
 
+// https://mimesniff.spec.whatwg.org/#javascript-mime-type
+const JAVASCRIPT_MIME_TYPES = new Set([
+  "application/ecmascript",
+  "application/javascript",
+  "application/x-ecmascript",
+  "application/x-javascript",
+  "text/ecmascript",
+  "text/javascript",
+  "text/javascript1.0",
+  "text/javascript1.1",
+  "text/javascript1.2",
+  "text/javascript1.3",
+  "text/javascript1.4",
+  "text/javascript1.5",
+  "text/jscript",
+  "text/livescript",
+  "text/x-ecmascript",
+  "text/x-javascript",
+]);
+
 // Encode a file URL as a browser resource path with Greenwood's resolved /~ prefix.
 function fileUrlToResolvedPrefixPath(url) {
   const fileUrl = new URL(url);
@@ -162,6 +182,15 @@ async function resolveForRelativeUrl(url, rootUrl) {
   return reducedUrl;
 }
 
+// The parser returns undefined for a missing type; missing and empty types both mean classic JavaScript.
+function isJavaScriptType(type = "") {
+  const scriptType = type.trim().toLowerCase();
+
+  return (
+    ["", "module", "module-shim"].includes(scriptType) || JAVASCRIPT_MIME_TYPES.has(scriptType)
+  );
+}
+
 // Select local executable scripts for development prerendering and static optimization.
 // Greenwood's browser bootstrap scripts stay in the response and do not execute in the worker.
 function isPrerenderScript(script) {
@@ -173,10 +202,7 @@ function isPrerenderScript(script) {
     // Exclude CLI-generated state scripts by their existing identifiers.
     script.getAttribute("data-gwd") !== "base-path" &&
     script.getAttribute("id") !== "data-client-options" &&
-    // The parser returns undefined for a missing type; missing and empty types both mean classic JavaScript.
-    [undefined, "", "module", "module-shim", "text/javascript", "application/javascript"].includes(
-      script.getAttribute("type"),
-    )
+    isJavaScriptType(script.getAttribute("type"))
   );
 }
 
@@ -196,7 +222,7 @@ async function getScriptResources(html, context, development = false) {
       (script) =>
         (isLocalLink(script.getAttribute("src")) || script.rawText) &&
         script.rawAttrs.indexOf("importmap") < 0 &&
-        script.getAttribute("type") !== "application/json" &&
+        isJavaScriptType(script.getAttribute("type")) &&
         (!development || isPrerenderScript(script)),
     ),
     async (script) => {

@@ -37,19 +37,25 @@
 
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
-import net from "node:net";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+import {
+  getActiveContentPort,
+  occupyPort,
+  startServer,
+  stopServer,
+} from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Active Content";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost:8080";
+  const preferredPort = 1990;
+  let hostname;
   let runner;
   let blocker;
-  let buildOutput = "";
+  let activeContentPort;
 
   before(function () {
     this.context = {
@@ -60,36 +66,21 @@ describe("Serve Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
-      blocker = net.createServer();
+      let stderr = "";
 
-      await new Promise((resolve, reject) => {
-        blocker.once("error", reject);
-        blocker.listen(1990, resolve);
-      });
+      blocker = await occupyPort(preferredPort);
 
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, {
         args: "build",
-        onStdOut: (message) => {
-          buildOutput += message;
-        },
-        onStdErr: (message) => {
-          buildOutput += message;
+        onStdErr: (chunk) => {
+          stderr += chunk;
         },
       });
+      activeContentPort = getActiveContentPort(stderr, preferredPort);
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "serve",
-            onStdOut: (message) => {
-              if (message.includes(`Started server at ${hostname}`)) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "serve");
+      this.context.hostname = hostname;
     });
 
     runSmokeTest(["serve"], LABEL);
@@ -104,9 +95,7 @@ describe("Serve Greenwood With: ", function () {
       });
 
       it("should fall back from the occupied active-content port", function () {
-        expect(buildOutput).to.match(
-          /Active content port 1990 is already in use, using next available port of \d+ instead/,
-        );
+        expect(activeContentPort).to.be.greaterThan(preferredPort);
       });
 
       it("should render data-client content in a dynamic layout using the fallback port", function () {
@@ -131,6 +120,7 @@ describe("Serve Greenwood With: ", function () {
         const optionsScript = dom.window.document.querySelectorAll("script#data-client-options");
 
         expect(optionsScript.length).to.equal(1);
+        expect(optionsScript[0].textContent).to.contain(`PORT:${activeContentPort},`);
       });
 
       it("should have the expected number of prerendered nav links from all pages in the collection", function () {
@@ -240,7 +230,7 @@ describe("Serve Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     if (blocker?.listening) {
       await new Promise((resolve) => blocker.close(resolve));
     }

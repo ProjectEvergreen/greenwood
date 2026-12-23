@@ -91,6 +91,7 @@ async function createOutputZip(id, outputType, outputRootUrl, projectDirectory) 
 
 async function netlifyAdapter(compilation) {
   const { outputDir, projectDirectory, scratchDir } = compilation.context;
+  const { basePath } = compilation.config;
   const adapterOutputUrl = new URL("./netlify/functions/", projectDirectory);
   const adapterOutputScratchUrl = new URL("./netlify/functions/", scratchDir);
   const ssrPages = getDynamicPages(compilation);
@@ -143,7 +144,7 @@ async function netlifyAdapter(compilation) {
     );
 
     redirects += segment
-      ? `${segment.pathname.replace(`/:${segment.key}/`, `/:${segment.key}`)} /.netlify/functions/${id} 200
+      ? `${basePath}${segment.pathname.replace(`/:${segment.key}/`, `/:${segment.key}`)} /.netlify/functions/${id} 200
 `
       : `${route} /.netlify/functions/${id} 200
 `;
@@ -170,7 +171,7 @@ async function netlifyAdapter(compilation) {
     await createOutputZip(id, outputType, outputRoot, projectDirectory);
 
     redirects += segment
-      ? `${segment.pathname} /.netlify/functions/api-${id} 200
+      ? `${basePath}${segment.pathname} /.netlify/functions/api-${id} 200
 `
       : `${route} /.netlify/functions/api-${id} 200
 `;
