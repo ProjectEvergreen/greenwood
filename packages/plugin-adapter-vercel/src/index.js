@@ -146,10 +146,16 @@ async function vercelAdapter(compilation, options) {
 
     await fs.cp(new URL(outputHref), new URL(`./${id}.js`, outputRoot), { recursive: true });
 
-    for (const asset of assets) {
-      const name = path.basename(asset);
+    // Preserve the paths of assets listed in the manifest relative to the API handler.
+    const handlerDir = new URL("./", outputHref);
 
-      await fs.cp(new URL(asset), new URL(`./${name}`, outputRoot), { recursive: true });
+    for (const asset of assets) {
+      const assetUrl = new URL(asset);
+      const relativePath = assetUrl.href.startsWith(handlerDir.href)
+        ? assetUrl.href.slice(handlerDir.href.length)
+        : path.basename(assetUrl.pathname);
+
+      await fs.cp(assetUrl, new URL(`./${relativePath}`, outputRoot), { recursive: true });
     }
 
     if (segment) {
