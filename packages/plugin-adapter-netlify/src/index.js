@@ -1,5 +1,4 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 import {
   checkResourceExists,
   normalizePathnameForWindows,
@@ -165,11 +164,14 @@ async function netlifyAdapter(compilation) {
     // https://github.com/ProjectEvergreen/greenwood/issues/1975
     for (const asset of assets) {
       const assetUrl = new URL(asset);
-      const relativePath = assetUrl.href.startsWith(handlerDir.href)
-        ? assetUrl.href.slice(handlerDir.href.length)
-        : path.basename(assetUrl.pathname);
 
-      await fs.cp(assetUrl, new URL(`./${relativePath}`, outputRoot), { recursive: true });
+      // TODO: the manifest can retain source URLs when a route uses basePath or references multiple assets until this is fixed
+      // https://github.com/ProjectEvergreen/greenwood/issues/1973
+      if (assetUrl.href.startsWith(handlerDir.href)) {
+        const relativePath = assetUrl.href.slice(handlerDir.href.length);
+
+        await fs.cp(assetUrl, new URL(`./${relativePath}`, outputRoot), { recursive: true });
+      }
     }
 
     // NOTE: All functions must live at the top level
