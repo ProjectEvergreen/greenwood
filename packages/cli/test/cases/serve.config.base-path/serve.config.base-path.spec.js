@@ -417,27 +417,16 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
-    // https://github.com/ProjectEvergreen/greenwood/issues/1957
-    describe("Serve command with dev proxy and a POST request", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1951
+    describe("Serve command with a dev proxy path outside of the basePath", function () {
       let response = {};
-      let data;
 
       before(async function () {
-        response = await fetch(`${hostname}${basePath}/posts`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: "greenwood" }),
-        });
-        data = await response.clone().json();
+        response = await fetch(`${hostname}/posts?id=7`);
       });
 
-      it("should return the 201 status from the proxied host", function (done) {
-        expect(response.status).to.equal(201);
-        done();
-      });
-
-      it("should forward the request body and content type", function (done) {
-        expect(data.title).to.equal("greenwood");
+      it("should not proxy the request", function (done) {
+        expect(response.status).to.equal(404);
         done();
       });
     });
