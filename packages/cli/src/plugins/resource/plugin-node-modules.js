@@ -77,12 +77,15 @@ class NodeModulesResource {
 
     if (importMaps) {
       const root = parseHtml(body);
+      const scripts = root.querySelectorAll('head script[type="module"]');
 
-      for (const script of root.querySelectorAll('head script[type="module"]')) {
-        script.setAttribute("type", "module-shim");
+      if (scripts.length > 0) {
+        for (const script of scripts) {
+          script.setAttribute("type", "module-shim");
+        }
+
+        body = root.toString();
       }
-
-      body = root.toString();
     }
 
     const { packageJson, packageJsonUrl } = await getPackageJsonForProject(context);
