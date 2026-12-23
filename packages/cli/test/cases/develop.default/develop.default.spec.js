@@ -11,6 +11,7 @@
  * User Config
  * devServer: {
  *   proxy: {
+ *     "/backend": `http://localhost:${process.env.__GWD_TEST_PROXY_PORT__}`,
  *     '/post': 'https://jsonplaceholder.typicode.com'
  *   }
  * }
@@ -63,6 +64,7 @@ import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { Runner } from "gallinago";
 import { startServer, stopServer } from "../../../../../test/server.js";
+import { runProxyTests, startProxyHost, stopProxyHost } from "../../../../../test/proxy-test.js";
 import { HASH_REGEX } from "../../../../../test/utils.js";
 
 describe("Develop Greenwood With: ", function () {
@@ -72,6 +74,7 @@ describe("Develop Greenwood With: ", function () {
   let hostname;
   const deletedPageUrl = new URL("src/pages/deleted.html", outputUrl);
   let runner;
+  let proxyHost;
 
   before(function () {
     this.context = {
@@ -82,6 +85,7 @@ describe("Develop Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
+      proxyHost = await startProxyHost();
       await runner.setup(outputUrl, {
         setupFiles: [
           {
@@ -832,6 +836,8 @@ describe("Develop Greenwood With: ", function () {
       });
     });
 
+    runProxyTests(LABEL);
+
     // proxies to https://jsonplaceholder.typicode.com/posts via greenwood.config.js
     describe("Develop command with dev proxy", function () {
       let response = {};
@@ -860,45 +866,6 @@ describe("Develop Greenwood With: ", function () {
 
       it("should return the correct response body", function (done) {
         expect(data).to.have.lengthOf(1);
-        done();
-      });
-    });
-
-    // https://github.com/ProjectEvergreen/greenwood/issues/1957
-    describe("Develop command with dev proxy and a POST request", function () {
-      let response = {};
-      let data;
-
-      before(async function () {
-        response = await fetch(`${hostname}:${port}/posts`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: "greenwood" }),
-        });
-        data = await response.clone().json();
-      });
-
-      it("should return the 201 status from the proxied host", function (done) {
-        expect(response.status).to.equal(201);
-        done();
-      });
-
-      it("should forward the request body and content type", function (done) {
-        expect(data.title).to.equal("greenwood");
-        done();
-      });
-    });
-
-    describe("Develop command with dev proxy and a 404 from the proxied host", function () {
-      let response = {};
-
-      before(async function () {
-        response = await fetch(`${hostname}:${port}/posts/0`);
-        await response.clone().text();
-      });
-
-      it("should return the 404 status from the proxied host", function (done) {
-        expect(response.status).to.equal(404);
         done();
       });
     });
@@ -933,6 +900,14 @@ describe("Develop Greenwood With: ", function () {
       it("should return the correct response body", function (done) {
         expect(data.message).to.equal(`Hello ${name}!!!`);
         done();
+      });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1957
+      it("should return each Set-Cookie header separately", function () {
+        expect(response.headers.getSetCookie()).to.deep.equal([
+          "a=1; Expires=Wed, 21 Oct 2099 07:28:00 GMT",
+          "b=2",
+        ]);
       });
     });
 
@@ -1096,6 +1071,7 @@ describe("Develop Greenwood With: ", function () {
     fs.rmSync(deletedPageUrl, { force: true });
 
     await stopServer(runner);
+    await stopProxyHost(proxyHost);
     await runner.teardown([new URL(".greenwood", outputUrl), new URL("node_modules", outputUrl)]);
   });
 });

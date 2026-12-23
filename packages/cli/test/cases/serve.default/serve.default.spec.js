@@ -12,6 +12,7 @@
  * {
  *   devServer: {
  *    proxy: {
+ *      "/backend": `http://localhost:${process.env.__GWD_TEST_PROXY_PORT__}`,
  *      '/post': 'https://jsonplaceholder.typicode.com',
  *      '/api': 'https://jsonplaceholder.typicode.com'
  *    }
@@ -50,6 +51,7 @@ import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { startServer, stopServer } from "../../../../../test/server.js";
+import { runProxyTests, startProxyHost, stopProxyHost } from "../../../../../test/proxy-test.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Default Greenwood Configuration and Workspace";
@@ -57,6 +59,7 @@ describe("Serve Greenwood With: ", function () {
   const outputUrl = new URL("./", import.meta.url);
   let hostname;
   let runner;
+  let proxyHost;
 
   before(function () {
     this.context = {
@@ -67,6 +70,7 @@ describe("Serve Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
+      proxyHost = await startProxyHost();
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
@@ -101,6 +105,8 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
+    runProxyTests(LABEL);
+
     // proxies to https://jsonplaceholder.typicode.com/posts via greenwood.config.js
     describe("Serve command with dev proxy", function () {
       let response = {};
@@ -121,29 +127,6 @@ describe("Serve Greenwood With: ", function () {
 
       it("should return the correct response body", function () {
         expect(data).to.have.lengthOf(1);
-      });
-    });
-
-    // https://github.com/ProjectEvergreen/greenwood/issues/1957
-    describe("Serve command with dev proxy and a POST request", function () {
-      let response = {};
-      let data;
-
-      before(async function () {
-        response = await fetch(`${hostname}/posts`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: "greenwood" }),
-        });
-        data = await response.json();
-      });
-
-      it("should return the 201 status from the proxied host", function () {
-        expect(response.status).to.equal(201);
-      });
-
-      it("should forward the request body and content type", function () {
-        expect(data.title).to.equal("greenwood");
       });
     });
 
@@ -623,6 +606,7 @@ describe("Serve Greenwood With: ", function () {
 
   after(async function () {
     await stopServer(runner);
+    await stopProxyHost(proxyHost);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

@@ -111,13 +111,20 @@ function mergeResponse(destination, source) {
   const status = source.status || destination.status;
   const statusText = source.statusText || destination.statusText;
 
+  // each cookie is its own Set-Cookie header, so replace them as a group instead of one by one
+  if (source.headers.has("set-cookie")) {
+    headers.delete("set-cookie");
+  }
+
   source.headers.forEach((value, key) => {
     // TODO better way to handle Response automatically setting content-type
     // https://github.com/ProjectEvergreen/greenwood/issues/1049
     const isDefaultHeader =
       key.toLowerCase() === "content-type" && value === "text/plain;charset=UTF-8";
 
-    if (!isDefaultHeader) {
+    if (key === "set-cookie") {
+      headers.append(key, value);
+    } else if (!isDefaultHeader) {
       headers.set(key, value);
     }
   });
@@ -323,6 +330,19 @@ function isLocalLink(url = "") {
   return url !== "" && !url.startsWith("http") && !url.startsWith("//");
 }
 
+// Koa represents headers with more than one value, like Set-Cookie, as an array
+function transformKoaHeadersIntoStandardHeaders(header) {
+  return new Headers(
+    Object.entries(header).flatMap(([key, value]) => [value].flat().map((item) => [key, item])),
+  );
+}
+
+function setKoaResponseHeaders(ctx, headers) {
+  headers.forEach((value, key) => {
+    ctx.set(key, key === "set-cookie" ? headers.getSetCookie() : value);
+  });
+}
+
 // TODO handle full request
 // https://github.com/ProjectEvergreen/greenwood/discussions/1146
 function transformKoaRequestIntoStandardRequest(url, request) {
@@ -421,7 +441,8 @@ async function responseAsObject(response) {
 
   return {
     ...stringifiableObject(response),
-    headers: Object.fromEntries(response.headers),
+    // as entries, since an object can only hold one Set-Cookie header
+    headers: Array.from(response.headers),
     body: await response.text(),
   };
 }
@@ -434,6 +455,8 @@ export {
   resourcePathToFileUrl,
   checkResourceExists,
   mergeResponse,
+  setKoaResponseHeaders,
+  transformKoaHeadersIntoStandardHeaders,
   modelResource,
   normalizePathnameForWindows,
   requestAsObject,
