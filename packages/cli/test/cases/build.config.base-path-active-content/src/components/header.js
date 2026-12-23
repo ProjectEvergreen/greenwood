@@ -1,4 +1,7 @@
 import { getContent } from "@greenwood/cli/src/data/client.js";
+import sheet from "../global.css" with { type: "css" };
+
+document.adoptedStyleSheets.push(sheet);
 
 export default class Header extends HTMLElement {
   async connectedCallback() {

@@ -1,3 +1,4 @@
 export default {
-  optimization: "static",
+  // https://github.com/ProjectEvergreen/greenwood/issues/1941
+  optimization: "Static",
 };

@@ -110,8 +110,11 @@ $ deno task test:deno
 $ deno task test:loaders:deno
 ```
 
+> _Mocha runs test files in parallel, using `os.availableParallelism()` for the worker count by default. Override the worker count with `yarn test --jobs 4`, or run serially with `yarn test --no-parallel` when debugging or using `describe.only` / `it.only`. Watch mode runs serially._
+
 Below are some tips to help with running / debugging tests:
-- `describe.only` / `it.only`: only runs this block
+- For tests that start a server, follow the [server test setup](#server-tests) below.
+- `describe.only` / `it.only`: only runs this block (requires `--no-parallel`)
 - `xdescribe` / `xit`: don't run this block
 - Uncomment `await runner.teardown()` in a case to see the build output without it getting cleaned up post test run
 - Use `new Runner({ enableStdOut: true })` to get debug output from Greenwood when running tests
@@ -119,6 +122,8 @@ Below are some tips to help with running / debugging tests:
 > 🛑 _**PLEASE DO NOT COMMIT ANY OF THE ABOVE CHANGES THOUGH**_
 
 ### Writing Tests
+
+Register any Chai plugins in each spec that uses them. Mocha can run files in different workers, so a spec that uses `rejectedWith` must register `chai-as-promised` itself. See the [missing build output test](./packages/cli/test/cases/serve.default.error/serve.default.error.spec.js) for an example.
 
 Test cases follow a convention starting with the command (e.g. `build`) and the capability and features being tested, like configuration with a particular option (e.g. `port`):
 
@@ -188,7 +193,89 @@ describe('Build Greenwood With: ', function() {
 });
 ```
 
-> _For `develop` and `serve` tests, call `stopCommand()` **before** `teardown()` so the server releases its files before cleanup tries to happen._
+### Server Tests
+
+For `develop` and `serve` tests, use `startServer` and `stopServer` from [test/server.js](./test/server.js). Greenwood selects a fallback port when the configured port is occupied, which can happen when test files run in parallel. `startServer` waits for the startup message and returns the actual server origin, including its selected port. Use that origin for requests instead of assuming a default port or waiting for a startup message containing a specific port.
+
+```js
+import { expect } from 'chai';
+import { Runner } from 'gallinago';
+import { startServer, stopServer } from '../../../../../test/server.js';
+import { getOutputTeardownFiles } from '../../../../../test/utils.js';
+
+describe('Develop Greenwood With: Default Configuration', function() {
+  const cliUrl = new URL('../../../src/bin.js', import.meta.url);
+  const outputUrl = new URL('./', import.meta.url);
+  const runner = new Runner();
+  let origin;
+
+  before(async function() {
+    await runner.setup(outputUrl);
+    origin = await startServer(runner, cliUrl, 'develop');
+  });
+
+  it('should serve the index page', async function() {
+    const response = await fetch(`${origin}/`);
+
+    expect(response.status).to.equal(200);
+  });
+
+  after(async function() {
+    await stopServer(runner);
+    await runner.teardown(getOutputTeardownFiles(outputUrl));
+  });
+});
+```
+
+For `serve` tests, run `await runner.runCommand(cliUrl, { args: 'build' })` first, then call `startServer(runner, cliUrl, 'serve')`. The returned origin does not include `basePath`; append the configured base path when constructing request URLs. If using `runSmokeTest`, assign the returned origin to `this.context.hostname` in the setup hook before the smoke tests run.
+
+Always stop the server **before** tearing down its output so it releases its files before cleanup. Give each integration spec its own fixture directory to keep setup, build output, and teardown isolated from other test files.
+
+Dedicated port-fallback tests can use `occupyPort`, also exported by _test/server.js_, to deliberately reserve a port. `await occupyPort()` reserves an OS-assigned port; read it with `blocker.address().port` and pass that port to the fixture's configuration. Use `await occupyPort(4000)` when testing a specific default port. Keep the blocker open while Greenwood starts, then close it with `await new Promise((resolve) => blocker.close(resolve))` during cleanup. Restore any environment variables used to configure the fixture after the test.
+
+#### Build-time active content
+
+When checking the port embedded in `script#data-client-options`, use `getActiveContentPort` from [test/server.js](./test/server.js). The build-time active-content server uses `devServer.port`, which can differ from the port returned by `startServer` for `serve`. Greenwood writes a warning to stderr only when it selects a fallback port. Collect all chunks before calling the helper so a split warning is parsed correctly.
+
+```js
+import { expect } from 'chai';
+import { Runner } from 'gallinago';
+import { JSDOM } from 'jsdom';
+import { fileURLToPath } from 'node:url';
+import { getActiveContentPort } from '../../../../../test/server.js';
+import { getOutputTeardownFiles } from '../../../../../test/utils.js';
+
+describe('Build with prerendered active content', function() {
+  const cliUrl = new URL('../../../src/bin.js', import.meta.url);
+  const outputUrl = new URL('./', import.meta.url);
+  const runner = new Runner();
+  let stderr = '';
+
+  before(async function() {
+    await runner.setup(outputUrl);
+    await runner.runCommand(cliUrl, {
+      args: 'build',
+      onStdErr: (chunk) => {
+        stderr += chunk;
+      },
+    });
+  });
+
+  it('should embed the selected active-content port in the page', async function() {
+    const indexUrl = new URL('public/index.html', outputUrl);
+    const dom = await JSDOM.fromFile(fileURLToPath(indexUrl));
+    const options = dom.window.document.querySelector('script#data-client-options');
+
+    expect(options.textContent).to.contain(`PORT:${getActiveContentPort(stderr)},`);
+  });
+
+  after(async function() {
+    await runner.teardown(getOutputTeardownFiles(outputUrl));
+  });
+});
+```
+
+The helper returns the fallback port if reported, otherwise the preferred port. It defaults to `1984`, as in the [prerender collections test](./packages/cli/test/cases/build.config.prerender-collections/build.config.prerender-collections.spec.js). For a custom `devServer.port`, pass it as the second argument, as in the [active content serve test](./packages/cli/test/cases/serve.config.active-content/serve.config.active-content.spec.js).
 
 ### Custom Loaders
 

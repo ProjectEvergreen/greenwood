@@ -3,7 +3,7 @@
  * Run Greenwood with SSR routes and API route that use dynamic file-based routing.
  *
  * User Result
- * Should serve a Greenwood project that can handle dynamic segments in page and API routes.
+ * Should handle dynamic page and API routes and give exact static page matches precedence.
  *
  * User Command
  * greenwood serve
@@ -21,6 +21,7 @@
  *       [slug].ts
  *     product/
  *       [name].js
+ *       special.html
  *     [json].js
  */
 import { expect } from "chai";
@@ -28,12 +29,13 @@ import fs from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Dynamic Routing";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost:8080";
+  let hostname;
   let runner;
 
   before(function () {
@@ -49,18 +51,8 @@ describe("Serve Greenwood With: ", function () {
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "serve",
-            onStdOut: (message) => {
-              if (message.includes(`Started server at ${hostname}`)) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "serve");
+      this.context.hostname = hostname;
     });
 
     describe("An SSR page with a dynamic route segment with default export", function () {
@@ -95,11 +87,37 @@ describe("Serve Greenwood With: ", function () {
         dom = new JSDOM(body);
       });
 
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
       it("should have the expected output for the page", function () {
         const headings = dom.window.document.querySelectorAll("h1");
 
         expect(headings.length).to.equal(1);
         expect(headings[0].textContent).to.equal(name);
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1895
+    describe("A static page in the same directory as an SSR page with a dynamic route segment", function () {
+      let response;
+      let dom;
+
+      before(async function () {
+        response = await fetch(`${hostname}/product/special/`);
+        dom = new JSDOM(await response.text());
+      });
+
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
+      it("should return the static page content", function () {
+        const headings = dom.window.document.querySelectorAll("body > h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("Special Product");
       });
     });
 
@@ -152,7 +170,7 @@ describe("Serve Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

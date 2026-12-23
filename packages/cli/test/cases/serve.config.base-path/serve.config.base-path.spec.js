@@ -45,13 +45,14 @@ import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { fileURLToPath } from "node:url";
+import { stopServer } from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Base Path Configuration";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
   const publicUrl = new URL("public/", outputUrl);
-  const hostname = "http://127.0.0.1:8080";
+  let hostname;
   const basePath = "/my-path";
   const jsHash = "eCbOYUm_";
   let runner;
@@ -87,6 +88,8 @@ describe("Serve Greenwood With: ", function () {
           })
           .catch(reject);
       });
+      hostname = new URL(startupUrl).origin;
+      this.context.hostname = hostname;
     });
 
     it("should log a startup URL with a trailing forward slash after the basePath", function () {
@@ -547,7 +550,7 @@ describe("Serve Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

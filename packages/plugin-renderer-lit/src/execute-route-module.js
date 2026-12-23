@@ -112,14 +112,16 @@ async function executeRouteModule({
         const litAttributes = literal`${unsafeStatic(attributes)}`;
         const pageTemplate = html`<${tagNameLiteral} ${litAttributes}"></${tagNameLiteral}>`;
 
-        customElements.define(tagName, module.default);
+        if (!customElements.get(tagName)) {
+          customElements.define(tagName, module.default);
 
-        // only enable when default export is a LitElement
-        // TODO: provide options for additional tag names from config
-        // https://github.com/ProjectEvergreen/greenwood/issues/1687
-        LitElementRenderer.renderOptions.push((element) =>
-          element.localName === tagName ? { connectedCallback: true } : undefined,
-        );
+          // only enable when default export is a LitElement
+          // TODO: provide options for additional tag names from config
+          // https://github.com/ProjectEvergreen/greenwood/issues/1687
+          LitElementRenderer.renderOptions.push((element) =>
+            element.localName === tagName ? { connectedCallback: true } : undefined,
+          );
+        }
 
         // TODO: support disabling SSR on a per element basis from config
         // https://github.com/ProjectEvergreen/greenwood/issues/1687
