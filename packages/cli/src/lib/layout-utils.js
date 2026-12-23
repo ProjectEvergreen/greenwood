@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { valid, HTMLElement } from "node-html-parser";
+import { valid } from "node-html-parser";
 import { parseHtml, createHtmlElement, insertHtml } from "./html-utils.js";
 import { checkResourceExists } from "./resource-utils.js";
 import { Worker } from "node:worker_threads";
@@ -187,6 +187,11 @@ async function mergeContentIntoLayout(
       parentRoot?.querySelector("html")?.rawAttrs ||
       "";
 
+    const bodyAttributes =
+      childRoot.querySelector("body")?.rawAttrs ||
+      parentRoot?.querySelector("body")?.rawAttrs ||
+      "";
+
     const mergedMeta = [
       ...((parentRoot && parentRoot?.querySelectorAll("head meta")) ?? []),
       ...[...((childRoot && childRoot.querySelectorAll("head meta")) || [])],
@@ -230,7 +235,7 @@ async function mergeContentIntoLayout(
       ).map((resource) => {
         const [href, ...attributes] = resource.split(" ");
         const attrs = attributes?.length > 0 ? attributes.join(" ") : "";
-        const element = new HTMLElement("link", {}, attrs);
+        const element = createHtmlElement("link", attrs);
 
         element.setAttribute("rel", "stylesheet");
         element.setAttribute("href", href);
@@ -272,7 +277,7 @@ async function mergeContentIntoLayout(
       ).map((resource) => {
         const [src, ...attributes] = resource.split(" ");
         const attrs = attributes?.length > 0 ? attributes.join(" ") : "";
-        const element = new HTMLElement("script", {}, attrs);
+        const element = createHtmlElement("script", attrs);
 
         element.setAttribute("src", src);
 
@@ -309,7 +314,7 @@ async function mergeContentIntoLayout(
     }
 
     const root = parseHtml("<!DOCTYPE html>");
-    const html = new HTMLElement("html", {}, htmlAttributes);
+    const html = createHtmlElement("html", htmlAttributes);
     const head = createHtmlElement("head");
 
     head.appendChild(createHtmlElement("title", {}, title));
@@ -318,7 +323,7 @@ async function mergeContentIntoLayout(
       head.appendChild(node);
     }
 
-    const body = createHtmlElement("body");
+    const body = createHtmlElement("body", bodyAttributes);
 
     body.append(...parseHtml(finalBody).childNodes);
     html.append(head, body);
