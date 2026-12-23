@@ -203,25 +203,51 @@ function greenwoodSyncPageResourceBundlesPlugin(compilation) {
     name: "greenwood-sync-page-resource-bundles-plugin",
     async writeBundle(outputOptions, bundles) {
       const { outputDir } = compilation.context;
+      const bundlesById = new Map();
 
+      // Rollup keys bundles by output filename, but Greenwood needs to look them up by source path
+      for (const { facadeModuleId, fileName } of Object.values(bundles)) {
+        if (facadeModuleId && !isRollupVirtualModule(facadeModuleId)) {
+          bundlesById.set(facadeModuleId.replaceAll("\\", "/"), fileName);
+        }
+      }
+
+      // Match each page script to its Rollup bundle so Greenwood can sync the optimized filename and contents back to the resource for use in the manifest.
       for (const resource of compilation.resources.values()) {
-        const resourceKey = normalizePathnameForWindows(resource.sourcePathURL);
+        const { sourcePathURL, type } = resource;
 
-        for (const bundle in bundles) {
-          const facadeModuleId = (bundles[bundle].facadeModuleId || "").replace(/\\/g, "/");
+        // We only care about scripts here, since other resource types (like CSS) are handled elsewhere (e.g. greenwoodSyncImportAttributes).
+        if (type !== "script") {
+          continue;
+        }
 
-          if (resourceKey === facadeModuleId) {
-            const { fileName } = bundles[bundle];
-            const { contents } = resource;
-            const outputPath = new URL(`./${fileName}`, outputDir);
+        // Match the path passed to Rollup first to avoid an extra filesystem lookup.
+        const resourceKey = normalizePathnameForWindows(sourcePathURL);
+        let fileName = bundlesById.get(resourceKey);
 
-            compilation.resources.set(resource.sourcePathURL.pathname, {
-              ...compilation.resources.get(resource.sourcePathURL.pathname),
-              optimizedFileName: fileName,
-              optimizedFileContents: await fs.promises.readFile(outputPath, "utf-8"),
-              contents,
-            });
+        // Rollup may resolve a symlink or Windows short name while Greenwood tracks the original path (e.g. `<script src="./scripts/main.js">`)
+        // Retry with the physical path only on a miss, keeping the original URL as the resource key
+        // https://github.com/ProjectEvergreen/greenwood/issues/1973
+        if (!fileName && sourcePathURL.protocol === "file:") {
+          const realPath = await fs.promises.realpath(sourcePathURL).catch((error) => {
+            if (error.code !== "ENOENT" && error.code !== "ENOTDIR") {
+              throw error;
+            }
+          });
+
+          if (realPath) {
+            fileName = bundlesById.get(realPath.replaceAll("\\", "/") + sourcePathURL.search);
           }
+        }
+
+        if (fileName) {
+          const outputPath = new URL(`./${fileName}`, outputDir);
+
+          compilation.resources.set(sourcePathURL.pathname, {
+            ...resource,
+            optimizedFileName: fileName,
+            optimizedFileContents: await fs.promises.readFile(outputPath, "utf-8"),
+          });
         }
       }
     },
