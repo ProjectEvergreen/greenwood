@@ -1,5 +1,4 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 import { checkResourceExists } from "@greenwood/cli/src/lib/resource-utils.js";
 import { getDynamicPages } from "@greenwood/cli/src/lib/graph-utils.js";
 
@@ -116,15 +115,24 @@ async function awsAdapter(compilation) {
     const { id, outputHref, route, segment } = apiRoutes.get(key);
     const outputRoot = new URL(`.${basePath}/api/${id}/`, adapterOutputUrl);
     const { assets = [] } = value;
+    const handlerDir = new URL("./", outputHref);
 
     await setupFunctionBuildFolder(id, outputType, outputRoot, segment?.key, route);
 
     await fs.cp(new URL(outputHref), new URL(`./${id}.js`, outputRoot), { recursive: true });
 
+    // preserve the paths of assets listed in the manifest relative to the API handler
+    // https://github.com/ProjectEvergreen/greenwood/issues/1975
     for (const asset of assets) {
-      const name = path.basename(asset);
+      const assetUrl = new URL(asset);
 
-      await fs.cp(new URL(asset), new URL(`./${name}`, outputRoot), { recursive: true });
+      // TODO: the manifest can retain source URLs when a route uses basePath or references multiple assets until this is fixed
+      // https://github.com/ProjectEvergreen/greenwood/issues/1973
+      if (assetUrl.href.startsWith(handlerDir.href)) {
+        const relativePath = assetUrl.href.slice(handlerDir.href.length);
+
+        await fs.cp(assetUrl, new URL(`./${relativePath}`, outputRoot), { recursive: true });
+      }
     }
   }
 }
