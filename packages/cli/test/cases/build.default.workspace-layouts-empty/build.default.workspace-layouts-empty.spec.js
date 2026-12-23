@@ -19,6 +19,8 @@
  *   layouts/
  *     wrapper.html
  *   pages/
+ *     base.html
+ *     comment.html
  *     index.html
  *     no-body-layout.html
  *     no-body.html
@@ -163,6 +165,11 @@ describe("Build Greenwood With: ", function () {
           expect(dom.window.document.title).to.equal("No Head Page");
         });
 
+        it("should keep the <body> attributes", function () {
+          expect(bodyTags[0].getAttribute("class")).to.equal("no-head-page");
+          expect(bodyTags[0].getAttribute("id")).to.equal("top");
+        });
+
         it("should have the expected content in the <body> tag", function () {
           expect(bodyTags[0].textContent.replace(/\n/g, "").trim()).to.equal(
             "This is the no head page.",
@@ -202,6 +209,49 @@ describe("Build Greenwood With: ", function () {
 
           expect(headingTags.length).to.equal(1);
           expect(headingTags[0].textContent).to.equal("This is the no tags page.");
+        });
+      });
+
+      [
+        {
+          description: "a comment before the doctype",
+          page: "comment",
+          title: "Comment Page",
+          content: "This is the comment page.",
+        },
+        {
+          description: "a <base> tag before the <title>",
+          page: "base",
+          title: "Base Page",
+          content: "This is the base page.",
+        },
+      ].forEach(({ description, page, title, content }) => {
+        describe(`Standard page with NO <html>, <head> or <body> tags and ${description}, using pages/${page}.html`, function () {
+          let contents;
+          let dom;
+
+          before(async function () {
+            const pageUrl = new URL(`${page}/index.html`, this.context.publicDir);
+
+            contents = await fs.readFile(pageUrl, "utf-8");
+            dom = await JSDOM.fromFile(fileURLToPath(pageUrl));
+          });
+
+          it("should have the expected <title> in the <head>", function () {
+            expect(dom.window.document.querySelector("head > title").textContent).to.equal(title);
+          });
+
+          it("should have one doctype and one <title> tag", function () {
+            expect(contents.match(/<!doctype/gi).length).to.equal(1);
+            expect(contents.match(/<title/g).length).to.equal(1);
+          });
+
+          it("should only have the page content in the <body> tag", function () {
+            const { body } = dom.window.document;
+
+            expect(body.children.length).to.equal(1);
+            expect(body.querySelector("p").textContent).to.equal(content);
+          });
         });
       });
 

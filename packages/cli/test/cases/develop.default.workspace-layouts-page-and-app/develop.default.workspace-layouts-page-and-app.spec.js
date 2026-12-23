@@ -169,7 +169,7 @@ describe("Develop Greenwood With: ", function () {
       let noTagsDom;
 
       before(async function () {
-        const noTagsResponse = await fetch(`${hostname}:${port}/no-tags/`, {
+        const noTagsResponse = await fetch(`${hostname}/no-tags/`, {
           headers: {
             accept: "text/html",
           },
