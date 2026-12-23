@@ -15,6 +15,7 @@ import { expect } from "chai";
 import { JSDOM } from "jsdom";
 import { Runner } from "gallinago";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Initialize a new Greenwood project: ", function () {
   const LABEL = "Scaffold Greenwood with default options and run the development server";
@@ -22,14 +23,13 @@ describe("Initialize a new Greenwood project: ", function () {
   const initUrl = new URL("../../../src/index.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
   const initOutputUrl = new URL(`${APP_NAME}/`, outputUrl);
-  const hostname = "http://localhost";
-  const port = 1984;
+  let hostname;
   let initRunner;
   let greenwoodRunner;
 
   before(function () {
     this.context = {
-      hostname: `${hostname}:${port}`,
+      hostname,
     };
     initRunner = new Runner();
     greenwoodRunner = new Runner();
@@ -49,18 +49,8 @@ describe("Initialize a new Greenwood project: ", function () {
       before(async function () {
         await greenwoodRunner.setup(initOutputUrl);
 
-        await new Promise((resolve, reject) => {
-          greenwoodRunner
-            .runCommand(cliUrl, {
-              args: "develop",
-              onStdOut: (message) => {
-                if (message.includes(`Started local development server at http://localhost:1984`)) {
-                  resolve();
-                }
-              },
-            })
-            .catch(reject);
-        });
+        hostname = await startServer(greenwoodRunner, cliUrl, "develop");
+        this.context.hostname = hostname;
       });
 
       runSmokeTest(["serve"], LABEL);
@@ -70,7 +60,7 @@ describe("Initialize a new Greenwood project: ", function () {
         let dom;
 
         before(async function () {
-          response = await fetch(`${hostname}:${port}/`);
+          response = await fetch(`${hostname}/`);
           const data = await response.text();
 
           dom = new JSDOM(data);
@@ -99,7 +89,7 @@ describe("Initialize a new Greenwood project: ", function () {
   });
 
   after(async function () {
-    await greenwoodRunner.stopCommand();
+    await stopServer(greenwoodRunner);
     await initRunner.teardown([initOutputUrl]);
   });
 });

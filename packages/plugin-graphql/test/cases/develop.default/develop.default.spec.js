@@ -23,18 +23,18 @@ import { expect } from "chai";
 import { fileUrlToResolvedPrefixPath } from "@greenwood/cli/src/lib/resource-utils.js";
 import { JSDOM } from "jsdom";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Develop Greenwood With: ", function () {
   const LABEL = "GraphQL plugin for resolving client facing files";
   const cliUrl = new URL("../../../../cli/src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost";
-  const port = 1984;
+  let hostname;
   let runner;
 
   before(function () {
     this.context = {
-      hostname: `${hostname}:${port}`,
+      hostname,
     };
     runner = new Runner();
   });
@@ -43,18 +43,8 @@ describe("Develop Greenwood With: ", function () {
     before(async function () {
       await runner.setup(outputUrl);
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "develop",
-            onStdOut: (message) => {
-              if (message.includes(`Started local development server at http://localhost:1984`)) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "develop");
+      this.context.hostname = hostname;
     });
 
     describe("Develop command import map for GraphQL", function () {
@@ -63,7 +53,7 @@ describe("Develop Greenwood With: ", function () {
       let dom;
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}`);
+        response = await fetch(`${hostname}`);
         data = await response.text();
         dom = new JSDOM(data);
       });
@@ -112,7 +102,7 @@ describe("Develop Greenwood With: ", function () {
 
       before(async function () {
         response = await fetch(
-          `${hostname}:${port}/node_modules/@greenwood/plugin-graphql/src/core/client.js`,
+          `${hostname}/node_modules/@greenwood/plugin-graphql/src/core/client.js`,
         );
         data = await response.text();
       });
@@ -135,7 +125,7 @@ describe("Develop Greenwood With: ", function () {
       let data;
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}/data/queries/gallery.gql`);
+        response = await fetch(`${hostname}/data/queries/gallery.gql`);
         data = await response.text();
       });
 
@@ -154,7 +144,7 @@ describe("Develop Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown([new URL(".greenwood", outputUrl)]);
   });
 });

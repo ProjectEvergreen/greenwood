@@ -29,6 +29,7 @@ import { expect } from "chai";
 import net from "node:net";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 // fetch()/WHATWG URL normalize `..` client-side, so use a raw socket to send the
 // literal request target an attacker would send (e.g. curl --path-as-is).
@@ -52,8 +53,8 @@ describe("Serve Greenwood With: ", function () {
   const LABEL = "Path traversal protection for the static file handler";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost:8182";
-  const port = 8182;
+  let hostname;
+  let port;
   let runner;
 
   before(function () {
@@ -68,18 +69,9 @@ describe("Serve Greenwood With: ", function () {
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "serve",
-            onStdOut: (message) => {
-              if (message.includes(`Started server at ${hostname}`)) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "serve");
+      this.context.hostname = hostname;
+      port = Number(new URL(hostname).port);
     });
 
     describe("a legitimate in-root static asset", function () {
@@ -132,7 +124,7 @@ describe("Serve Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

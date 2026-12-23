@@ -36,20 +36,20 @@
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
 import { Runner } from "gallinago";
+import { stopServer } from "../../../../../test/server.js";
 
 describe("Develop Greenwood With: ", function () {
   const LABEL = "Base Path Configuration";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
-  const hostname = "http://localhost";
-  const port = 1984;
+  let hostname;
   const basePath = "/my-path";
   let runner;
   let startupUrl;
 
   before(function () {
     this.context = {
-      hostname: `${hostname}:${port}`,
+      hostname,
     };
     runner = new Runner();
   });
@@ -78,6 +78,8 @@ describe("Develop Greenwood With: ", function () {
           })
           .catch(reject);
       });
+      hostname = new URL(startupUrl).origin;
+      this.context.hostname = hostname;
     });
 
     it("should log a startup URL with a trailing forward slash after the basePath", function () {
@@ -89,7 +91,7 @@ describe("Develop Greenwood With: ", function () {
       let dom;
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}${basePath}/`, {
+        response = await fetch(`${hostname}${basePath}/`, {
           headers: {
             accept: "text/html",
           },
@@ -145,7 +147,7 @@ describe("Develop Greenwood With: ", function () {
       let body = "";
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}${basePath}/components/card.js`);
+        response = await fetch(`${hostname}${basePath}/components/card.js`);
         body = await response.clone().text();
       });
 
@@ -170,7 +172,7 @@ describe("Develop Greenwood With: ", function () {
       let body = "";
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}${basePath}/styles/main.css`);
+        response = await fetch(`${hostname}${basePath}/styles/main.css`);
         body = await response.clone().text();
       });
 
@@ -196,7 +198,7 @@ describe("Develop Greenwood With: ", function () {
       let body = "";
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}${basePath}/assets/logo.${ext}`);
+        response = await fetch(`${hostname}${basePath}/assets/logo.${ext}`);
         body = await response.clone().text();
       });
 
@@ -222,7 +224,7 @@ describe("Develop Greenwood With: ", function () {
       let data;
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}${basePath}/posts?id=7`);
+        response = await fetch(`${hostname}${basePath}/posts?id=7`);
         data = await response.clone().json();
       });
 
@@ -248,7 +250,7 @@ describe("Develop Greenwood With: ", function () {
       let data = {};
 
       before(async function () {
-        response = await fetch(`${hostname}:${port}${basePath}/api/greeting?name=${name}`);
+        response = await fetch(`${hostname}${basePath}/api/greeting?name=${name}`);
 
         data = await response.json();
       });
@@ -274,7 +276,7 @@ describe("Develop Greenwood With: ", function () {
       let usersPageDom;
 
       before(async function () {
-        const response = await fetch(`${hostname}:${port}${basePath}/users/`);
+        const response = await fetch(`${hostname}${basePath}/users/`);
         usersPageDom = new JSDOM(await response.text());
       });
 
@@ -301,7 +303,7 @@ describe("Develop Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown([new URL(".greenwood", outputUrl), new URL("node_modules", outputUrl)]);
   });
 });

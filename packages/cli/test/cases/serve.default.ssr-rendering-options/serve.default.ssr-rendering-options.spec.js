@@ -11,11 +11,12 @@ import { JSDOM } from "jsdom";
 import path from "node:path";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
+import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Independent SSR prerender and static export options";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
-  const hostname = "http://127.0.0.1:8080";
+  let hostname;
   const outputUrl = new URL("./", import.meta.url);
   const publicDir = new URL("./public/", import.meta.url);
   let runner;
@@ -29,18 +30,7 @@ describe("Serve Greenwood With: ", function () {
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
-      await new Promise((resolve, reject) => {
-        runner
-          .runCommand(cliUrl, {
-            args: "serve",
-            onStdOut: (message) => {
-              if (message.includes("Started server at http://localhost:8080")) {
-                resolve();
-              }
-            },
-          })
-          .catch(reject);
-      });
+      hostname = await startServer(runner, cliUrl, "serve");
     });
 
     it("should only emit HTML files for static export routes", async function () {
@@ -119,7 +109,7 @@ describe("Serve Greenwood With: ", function () {
   });
 
   after(async function () {
-    await runner.stopCommand();
+    await stopServer(runner);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

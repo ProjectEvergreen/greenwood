@@ -205,7 +205,7 @@ class StandardHtmlResource {
               }),
             );
           } else if (optimizationAttr === "inline" || optimization === "inline") {
-            const attributes = tag.getAttribute("type")?.startsWith("module")
+            const attributes = tag.getAttribute("type")?.trim().toLowerCase().startsWith("module")
               ? { type: "module" }
               : {};
 
