@@ -155,14 +155,14 @@ async function netlifyAdapter(compilation) {
     const { id, outputHref, route, segment } = apiRoutes.get(key);
     const outputRoot = new URL(`./api/${id}/`, adapterOutputScratchUrl);
     const { assets = [] } = value;
+    const handlerDir = new URL("./", outputHref);
 
     await setupOutputDirectory(id, outputRoot, outputType, segment?.key, route);
 
     await fs.cp(new URL(outputHref), new URL(`./${id}.js`, outputRoot), { recursive: true });
 
-    // Preserve the paths of assets listed in the manifest relative to the API handler.
-    const handlerDir = new URL("./", outputHref);
-
+    // preserve the paths of assets listed in the manifest relative to the API handler
+    // https://github.com/ProjectEvergreen/greenwood/issues/1975
     for (const asset of assets) {
       const assetUrl = new URL(asset);
       const relativePath = assetUrl.href.startsWith(handlerDir.href)

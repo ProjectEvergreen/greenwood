@@ -141,14 +141,14 @@ async function vercelAdapter(compilation, options) {
     const { id, outputHref, route, segment } = apiRoutes.get(key);
     const outputRoot = new URL(`.${route}.func/`, functionsOutputUrl);
     const { assets = [] } = value;
+    const handlerDir = new URL("./", outputHref);
 
     await setupFunctionBuildFolder(id, outputType, outputRoot, runtime, segment?.key, route);
 
     await fs.cp(new URL(outputHref), new URL(`./${id}.js`, outputRoot), { recursive: true });
 
-    // Preserve the paths of assets listed in the manifest relative to the API handler.
-    const handlerDir = new URL("./", outputHref);
-
+    // preserve the paths of assets listed in the manifest relative to the API handler
+    // https://github.com/ProjectEvergreen/greenwood/issues/1975
     for (const asset of assets) {
       const assetUrl = new URL(asset);
       const relativePath = assetUrl.href.startsWith(handlerDir.href)
