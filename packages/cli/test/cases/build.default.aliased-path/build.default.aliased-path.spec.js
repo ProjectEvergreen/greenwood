@@ -9,7 +9,9 @@
  * greenwood build
  *
  * User Workspace
+ * settings.json
  * src/
+ *   settings.json
  *   lib/
  *     message.js
  *     message.txt
@@ -21,6 +23,8 @@
  *       v1/greeting.js
  *   scripts/ -> ../scripts/
  *     entry.js
+ *     message.js
+ *     data.json
  *   styles/ -> ../styles/
  *     main.css
  *     theme.css
@@ -77,6 +81,29 @@ describe("Build Greenwood With: ", function () {
       expect(html).to.include(`href="/styles/${styles[0]}"`);
       expect(css).to.include("h1{color:green}");
       expect(css).to.include(`/styles/${icons[0]}`);
+    });
+
+    it("should reuse the linked stylesheet and preserve native CSS and JSON imports", async function () {
+      const scripts = await Array.fromAsync(fs.glob("entry.*.js", { cwd: publicDir }));
+      const styles = await Array.fromAsync(fs.glob("**/main.*.css", { cwd: publicDir }));
+      const data = await Array.fromAsync(fs.glob("data.*.json", { cwd: publicDir }));
+      const code = await fs.readFile(new URL(scripts[0], publicDir), "utf-8");
+
+      expect(styles).to.have.lengthOf(1);
+      expect(data).to.have.lengthOf(1);
+      expect(code).to.include(`/${styles[0].replaceAll("\\", "/")}`);
+      expect(code).to.match(/with\s*\{\s*type:\s*["']css["']/);
+      expect(code).to.include(`/${data[0]}`);
+      expect(code).to.match(/with\s*\{\s*type:\s*["']json["']/);
+    });
+
+    it("should resolve ../ from the real script directory when the workspace has a different file", async function () {
+      // Both directories have a settings.json. The linked script imports the one above scripts/.
+      const files = await Array.fromAsync(fs.glob("settings.*.json", { cwd: publicDir }));
+      const settings = JSON.parse(await fs.readFile(new URL(files[0], publicDir), "utf-8"));
+
+      expect(files).to.have.lengthOf(1);
+      expect(settings.source).to.equal("project");
     });
 
     it("should point the SSR page at its generated handler", async function () {

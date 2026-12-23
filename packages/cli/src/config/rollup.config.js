@@ -62,8 +62,22 @@ function getDefaultNodeExportConditionOptions() {
   };
 }
 
+async function getRealPath(url) {
+  try {
+    return await fs.promises.realpath(url);
+  } catch (error) {
+    if (error.code !== "ENOENT" && error.code !== "ENOTDIR") {
+      throw error;
+    }
+  }
+}
+
 function greenwoodResourceLoader(compilation, browser = false) {
   const { importAttributes } = compilation.config?.polyfills || [];
+  // Once Rollup follows a symlink, later resolveId calls only see the importer's real path.
+  // Keep its workspace URL across calls so we can resolve CSS and JSON imports from nested scripts.
+  const linkedUrls = new Map();
+
   const resourcePlugins = compilation.config.plugins
     .filter((plugin) => {
       return plugin.type === "resource";
@@ -84,12 +98,35 @@ function greenwoodResourceLoader(compilation, browser = false) {
         return this.resolve(fileUrlToModulePath(id), importer, { ...options, skipSelf: true });
       }
 
+      const { userWorkspace, scratchDir } = compilation.context;
+
+      // Ask the bundler where the entry file lives, keeping its workspace URL so that
+      // CSS imported by a linked script can reuse the stylesheet from a <link>.
+      if (browser && options.isEntry && !importer && path.isAbsolute(id)) {
+        const entryUrl = modulePathToFileUrl(id);
+
+        if (!entryUrl.pathname.startsWith(userWorkspace.pathname)) {
+          return null;
+        }
+
+        const resolved = await this.resolve(id, importer, { ...options, skipSelf: true });
+
+        if (resolved && !resolved.external && path.isAbsolute(resolved.id)) {
+          const resolvedUrl = modulePathToFileUrl(resolved.id);
+
+          if (entryUrl.href !== resolvedUrl.href) {
+            linkedUrls.set(resolvedUrl.href, entryUrl);
+          }
+        }
+
+        return resolved;
+      }
+
       // Let Rollup resolve entry points that have no importing module.
       if (!importer) {
         return null;
       }
 
-      const { userWorkspace, scratchDir } = compilation.context;
       const importerUrl = modulePathToFileUrl(importer);
       const importerPath = normalizePathnameForWindows(importerUrl);
       const isUserWorkspaceImporter = importerPath.startsWith(
@@ -97,7 +134,7 @@ function greenwoodResourceLoader(compilation, browser = false) {
       );
       const isScratchDirImporter = importerPath.startsWith(normalizePathnameForWindows(scratchDir));
 
-      // Rollup's Node resolver still rejects #/ aliases.
+      // Rollup's Node resolver rejects #/ aliases.
       // Resolve this syntax with our Node-compatible resolver, then let Rollup load and bundle the resulting file.
       if (id.startsWith("#/")) {
         return this.resolve(fileUrlToModulePath(resolve(id, importerUrl)), importer, {
@@ -106,34 +143,55 @@ function greenwoodResourceLoader(compilation, browser = false) {
         });
       }
 
-      // check for relative paths and resolve them to the user's workspace or Greenwood's scratch dir
-      // like when bundling inline <script> tags with relative paths
-      if (id.startsWith(".") && (isUserWorkspaceImporter || isScratchDirImporter)) {
-        const normalizedIdImporterUrl = new URL(id, importerUrl);
-        const type = options.attributes?.type ?? "";
-        // if we are polyfilling import attributes for the browser we will want Rollup to bundles these as JS files
-        // instead of externalizing as their native content-type
-        const shouldPolyfill = browser && (importAttributes || []).includes(type);
-        const external =
-          !shouldPolyfill &&
-          externalizedResources.includes(type) &&
-          browser &&
-          !normalizedIdImporterUrl.searchParams.has("type");
-        const prefix = id.startsWith("..") ? "./" : "";
-        // if its not in the users workspace, we clean up the dot-dots and check that against the user's workspace
-        const resolvedUrl = isUserWorkspaceImporter
-          ? normalizedIdImporterUrl
-          : new URL(`${prefix}${id.replace(/\.\.\//g, "")}`, userWorkspace);
-
-        if (await checkResourceExists(resolvedUrl)) {
-          return {
-            id: normalizePathnameForWindows(resolvedUrl),
-            external,
-          };
-        } else {
-          console.warn(`unable to resolve \`${id}\` as imported by => ${importer}`);
-        }
+      if (!id.startsWith(".")) {
+        return null;
       }
+
+      const linkedImporter = linkedUrls.get(importerUrl.href);
+      const type = options.attributes?.type;
+      const isAsset = browser && externalizedResources.includes(type);
+      let resolvedUrl = new URL(id, importerUrl);
+
+      if (linkedImporter && !isAsset) {
+        // nested scripts can import assets too, so remember their workspace URLs
+        // while letting Rollup resolve the scripts from their real locations.
+        linkedUrls.set(resolvedUrl.href, new URL(id, linkedImporter));
+      }
+
+      if (linkedImporter && isAsset) {
+        const workspaceUrl = new URL(id, linkedImporter);
+
+        if (workspaceUrl.pathname.startsWith(userWorkspace.pathname)) {
+          // ../ can lead to different files across a symlink.
+          // Only reuse the page's URL if it points to the file the script actually imports.
+          const [source, target] = await Promise.all([
+            getRealPath(workspaceUrl),
+            getRealPath(resolvedUrl),
+          ]);
+
+          if (source && source === target) {
+            resolvedUrl = workspaceUrl;
+          }
+        }
+      } else if (isScratchDirImporter) {
+        // Inline scripts run from the scratch directory but import from the workspace.
+        const prefix = id.startsWith("..") ? "./" : "";
+
+        resolvedUrl = new URL(`${prefix}${id.replace(/\.\.\//g, "")}`, userWorkspace);
+      } else if (!isUserWorkspaceImporter) {
+        return null;
+      }
+
+      if (await checkResourceExists(resolvedUrl)) {
+        return {
+          id: normalizePathnameForWindows(resolvedUrl),
+          // Keep native imports in the output so the browser can load the emitted assets.
+          external:
+            isAsset && !importAttributes?.includes(type) && !resolvedUrl.searchParams.has("type"),
+        };
+      }
+
+      console.warn(`unable to resolve \`${id}\` as imported by => ${importer}`);
     },
     async load(id) {
       if (isRollupVirtualModule(id)) {
@@ -229,11 +287,7 @@ function greenwoodSyncPageResourceBundlesPlugin(compilation) {
         // Retry with the physical path only on a miss, keeping the original URL as the resource key
         // https://github.com/ProjectEvergreen/greenwood/issues/1973
         if (!fileName && sourcePathURL.protocol === "file:") {
-          const realPath = await fs.promises.realpath(sourcePathURL).catch((error) => {
-            if (error.code !== "ENOENT" && error.code !== "ENOTDIR") {
-              throw error;
-            }
-          });
+          const realPath = await getRealPath(sourcePathURL);
 
           if (realPath) {
             fileName = bundlesById.get(realPath.replaceAll("\\", "/") + sourcePathURL.search);
