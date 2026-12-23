@@ -92,10 +92,11 @@ describe("Develop Greenwood With: ", function () {
 
         expect(body.getAttribute("class")).to.equal("home-page");
         expect(body.getAttribute("id")).to.equal("top");
+        expect(body.hasAttribute("data-turbo")).to.equal(false);
       });
 
       it("should use the app layout's <body> attributes for a page without any", async function () {
-        const aboutResponse = await fetch(`${hostname}:${port}/about/`, {
+        const aboutResponse = await fetch(`${hostname}/about/`, {
           headers: {
             accept: "text/html",
           },
