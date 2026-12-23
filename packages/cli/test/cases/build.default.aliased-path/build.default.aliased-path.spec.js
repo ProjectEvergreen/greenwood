@@ -1,19 +1,30 @@
 /*
  * Use Case
- * Build a page that loads a script from a linked directory.
+ * Build a project with linked scripts, styles, API routes, and an SSR entry point.
  *
  * User Result
- * The built page should reference the generated script filename.
+ * The HTML, graph, and manifest should reference the generated files.
  *
  * User Command
  * greenwood build
  *
  * User Workspace
  * src/
+ *   lib/
+ *     message.js
+ *     message.txt
  *   pages/
  *     index.html
+ *     account/profile.js
+ *     api/ -> ../server/api/
+ *       asset.js
+ *       v1/greeting.js
  *   scripts/ -> ../scripts/
  *     entry.js
+ *   styles/ -> ../styles/
+ *     main.css
+ *     theme.css
+ *     icon.svg
  */
 import { expect } from "chai";
 import fs from "node:fs/promises";
@@ -22,30 +33,90 @@ import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 
 // https://github.com/ProjectEvergreen/greenwood/issues/1973
 describe("Build Greenwood With: ", function () {
-  const LABEL = "Default Greenwood Configuration with a linked script directory";
+  const LABEL = "Linked scripts, styles, and server routes";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
+  const apiUrl = new URL("./src/pages/api", outputUrl);
+  const publicDir = new URL("./public/", outputUrl);
   const scriptsUrl = new URL("./src/scripts", outputUrl);
+  const stylesUrl = new URL("./src/styles", outputUrl);
   const runner = new Runner();
 
   describe(LABEL, function () {
+    let html;
+    let apis;
+
     before(async function () {
       await runner.setup(outputUrl);
+      await fs.symlink(new URL("./src/server/api", outputUrl), apiUrl, "junction");
       await fs.symlink(new URL("./scripts", outputUrl), scriptsUrl, "junction");
+      await fs.symlink(new URL("./styles", outputUrl), stylesUrl, "junction");
       await runner.runCommand(cliUrl, { args: "build" });
+
+      const manifest = JSON.parse(await fs.readFile(new URL("manifest.json", publicDir), "utf-8"));
+
+      apis = new Map(manifest.apis.value);
+      html = await fs.readFile(new URL("index.html", publicDir), "utf-8");
     });
 
     it("should reference the bundle generated for the linked script", async function () {
-      const publicDir = new URL("./public/", outputUrl);
       const files = await Array.fromAsync(fs.glob("entry.*.js", { cwd: publicDir }));
-      const html = await fs.readFile(new URL("index.html", publicDir), "utf-8");
 
       expect(files).to.have.lengthOf(1);
       expect(html).to.include(`src="/${files[0]}"`);
     });
+
+    it("should bundle the linked stylesheet, its @import, and its background image", async function () {
+      const stylesDir = new URL("styles/", publicDir);
+      const styles = await Array.fromAsync(fs.glob("main.*.css", { cwd: stylesDir }));
+      const icons = await Array.fromAsync(fs.glob("icon.*.svg", { cwd: stylesDir }));
+      const css = await fs.readFile(new URL(styles[0], stylesDir), "utf-8");
+
+      expect(styles).to.have.lengthOf(1);
+      expect(icons).to.have.lengthOf(1);
+      expect(html).to.include(`href="/styles/${styles[0]}"`);
+      expect(css).to.include("h1{color:green}");
+      expect(css).to.include(`/styles/${icons[0]}`);
+    });
+
+    it("should point the SSR page at its generated handler", async function () {
+      const graph = JSON.parse(await fs.readFile(new URL("graph.json", publicDir), "utf-8"));
+      const page = graph.find((page) => page.route === "/account/profile/");
+      const { handler } = await import(page.outputHref);
+      const response = await handler(new Request("http://localhost/account/profile/"), {});
+      const body = await response.text();
+
+      expect(page.outputHref.endsWith("/public/account-profile.route.js")).to.be.true;
+      expect(body).to.include("<h1>Profile</h1>");
+    });
+
+    it("should track the nested API handler and its dynamic import", async function () {
+      const api = apis.get("/api/v1/greeting");
+      await fs.access(new URL(api.assets[0]));
+      const { handler } = await import(api.outputHref);
+      const response = await handler();
+      const body = await response.text();
+
+      expect(api.outputHref.endsWith("/public/api/v1-greeting.js")).to.be.true;
+      expect(api.assets).to.have.lengthOf(1);
+      expect(api.assets[0]).to.match(/\/api\/v1-greeting\..+\.js$/);
+      expect(body).to.equal("Hello from the dynamic import");
+    });
+
+    it("should track the asset referenced through import.meta.url on its own API route", async function () {
+      const api = apis.get("/api/asset");
+      await fs.access(new URL(api.assets[0]));
+      const { handler } = await import(api.outputHref);
+      const response = await handler();
+      const body = await response.text();
+
+      expect(api.assets).to.have.lengthOf(1);
+      expect(api.assets[0]).to.match(/\/api\/assets\/message-.+\.txt$/);
+      expect(body.trim()).to.equal("Hello from the linked asset");
+    });
   });
 
   after(async function () {
-    await runner.teardown([...getOutputTeardownFiles(outputUrl), scriptsUrl]);
+    await runner.teardown([...getOutputTeardownFiles(outputUrl), scriptsUrl, stylesUrl, apiUrl]);
   });
 });

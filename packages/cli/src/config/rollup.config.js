@@ -216,7 +216,7 @@ function greenwoodSyncPageResourceBundlesPlugin(compilation) {
       for (const resource of compilation.resources.values()) {
         const { sourcePathURL, type } = resource;
 
-        // We only care about scripts here, since other resource types (like CSS) are handled elsewhere (e.g. greenwoodSyncImportAttributes).
+        // Only scripts are Rollup inputs here. bundleStyleResources handles <link> and <style>
         if (type !== "script") {
           continue;
         }
@@ -254,79 +254,20 @@ function greenwoodSyncPageResourceBundlesPlugin(compilation) {
   };
 }
 
-function greenwoodSyncSsrEntryPointsOutputPaths(compilation) {
+// Greenwood builds each API route and SSR page separately, so we already know which route owns the bundle.
+// Record the entry URL directly on that route because Rollup may resolve symlinks in the source path.
+function greenwoodSyncApiAndSsrBundles(route, outputDir) {
   return {
-    name: "greenwood-sync-ssr-pages-entry-point-output-paths",
-    generateBundle(options, bundle) {
-      const { basePath } = compilation.config;
-      const { scratchDir, outputDir } = compilation.context;
+    name: "greenwood-sync-api-and-ssr-bundles",
+    generateBundle({ entryFileNames }, bundle) {
+      route.outputHref = new URL(entryFileNames, outputDir).href;
 
-      // map rollup bundle names back to original SSR pages for syncing input <> output bundle names
-      Object.keys(bundle).forEach((key) => {
-        if (bundle[key].exports?.find((exp) => exp === "handler")) {
-          const ext = bundle[key].facadeModuleId.split(".").pop();
-          // account for windows pathname shenanigans by "casting" facadeModuleId to a URL first
-          const route = new URL(`file://${bundle[key].facadeModuleId}`).pathname
-            .replace(scratchDir.pathname, `${basePath}/`)
-            .replace(`.${ext}`, "/")
-            .replace("/index/", "/");
-
-          compilation.graph.forEach((page, idx) => {
-            if (page.route === route) {
-              compilation.graph[idx].outputHref = new URL(`./${key}`, outputDir).href;
-            }
-          });
-        }
-      });
-    },
-  };
-}
-
-// https://github.com/ProjectEvergreen/greenwood/issues/1465
-// https://github.com/ProjectEvergreen/greenwood/discussions/1204#discussioncomment-12582424
-function getAllBundleChunks(key, bundles) {
-  const chunks = [];
-
-  for (const bundle in bundles) {
-    const { fileName } = bundles[bundle];
-    if (fileName !== key && fileName.startsWith(key.replace(".js", ""))) {
-      chunks.push(bundles[bundle].fileName);
-    }
-  }
-
-  return chunks;
-}
-
-function greenwoodSyncApiRoutesOutputPath(compilation) {
-  return {
-    name: "greenwood-sync-api-routes-output-paths",
-    generateBundle(options, bundle) {
-      const { basePath } = compilation.config;
-      const { apisDir, outputDir } = compilation.context;
-
-      // map rollup bundle names back to original API routes for syncing input <> output bundle names in the manifest
-      Object.keys(bundle).forEach((key) => {
-        if (bundle[key].exports?.find((exp) => exp === "handler")) {
-          const ext = bundle[key].facadeModuleId.split(".").pop();
-          const relativeFacade = new URL(`file://${bundle[key].facadeModuleId}`).pathname
-            .replace(apisDir.pathname, "/")
-            .replace(`.${ext}`, "");
-          const route = `${basePath}/api${relativeFacade}`;
-
-          if (compilation.manifest.apis.has(route)) {
-            const api = compilation.manifest.apis.get(route);
-            const linkedAssets = getAllBundleChunks(key, bundle).map(
-              (chunk) => new URL(`./api/${chunk}`, outputDir).href,
-            );
-
-            compilation.manifest.apis.set(route, {
-              ...api,
-              outputHref: new URL(`./api/${key}`, outputDir).href,
-              assets: api.assets ? [...api.assets, ...linkedAssets] : linkedAssets,
-            });
-          }
-        }
-      });
+      // For API routes, adapters also need the emitted chunks and assets to package the handler.
+      if (!route.isSSR) {
+        route.assets = Object.keys(bundle)
+          .filter((fileName) => fileName !== entryFileNames)
+          .map((fileName) => new URL(fileName, outputDir).href);
+      }
     },
   };
 }
@@ -375,8 +316,6 @@ function greenwoodImportMetaUrl(compilation) {
         .map((plugin) => {
           return plugin.provider(compilation);
         });
-      const idAssetName = path.basename(id);
-      const normalizedId = id.replace(/\\\\/g, "/").replace(/\\/g, "/"); // windows shenanigans...
       let idUrl = modulePathToFileUrl(id);
       const headers = {
         Accept: "text/javascript",
@@ -478,29 +417,6 @@ function greenwoodImportMetaUrl(compilation) {
         const ref = this.emitFile(emitConfig);
         const importRef = `import.meta.ROLLUP_FILE_URL_${ref}`;
 
-        // loop through all URL bundle chunks from APIs and SSR pages
-        // and map to their parent file, to pick back up in generateBundle when full hashes are known
-        if (`${compilation.context.apisDir.pathname}${idAssetName}`.indexOf(normalizedId) >= 0) {
-          for (const entry of compilation.manifest.apis.keys()) {
-            const apiRoute = compilation.manifest.apis.get(entry);
-            const pagePath = apiRoute.pageHref.replace(`${compilation.context.pagesDir}api/`, "");
-
-            if (normalizedId.endsWith(pagePath)) {
-              const assets = apiRoute.assets || [];
-
-              assets.push(assetUrl.url.href);
-
-              compilation.manifest.apis.set(entry, {
-                ...apiRoute,
-                assets,
-              });
-            }
-          }
-        } else {
-          // TODO figure out how to handle URL chunk from SSR pages
-          // https://github.com/ProjectEvergreen/greenwood/issues/1163
-        }
-
         replacements.push({ relativeAssetPath, importRef });
       }
 
@@ -519,39 +435,6 @@ function greenwoodImportMetaUrl(compilation) {
         code: modifiedCode ? modifiedCode : code,
         map: null,
       };
-    },
-
-    // sync bundles from API routes to the corresponding API route's entry in the manifest (useful for adapters)
-    generateBundle(options, bundles) {
-      for (const bundle in bundles) {
-        const bundleExtension = bundle.split(".").pop();
-        const apiKey = `/api/${bundle.replace(`.${bundleExtension}`, "")}`;
-
-        if (compilation.manifest.apis.has(apiKey)) {
-          const apiManifestDetails = compilation.manifest.apis.get(apiKey);
-
-          for (const reference of bundles[bundle].referencedFiles) {
-            if (bundles[reference]) {
-              const assets = apiManifestDetails.assets;
-              let assetIdx;
-
-              assets.forEach((asset, idx) => {
-                // more windows shenanigans...)
-                if (asset.indexOf(bundles[reference]?.facadeModuleId?.replace(/\\/g, "/"))) {
-                  assetIdx = idx;
-                }
-              });
-
-              assets[assetIdx] = new URL(`./api/${reference}`, compilation.context.outputDir).href;
-
-              compilation.manifest.apis.set(apiKey, {
-                ...apiManifestDetails,
-                assets,
-              });
-            }
-          }
-        }
-      }
     },
   };
 }
@@ -829,59 +712,57 @@ const getRollupConfigForBrowserScripts = async (compilation) => {
 };
 
 const getRollupConfigForApiRoutes = async (compilation) => {
-  const { outputDir } = compilation.context;
+  const apiOutputDir = new URL("./api/", compilation.context.outputDir);
 
-  return [...compilation.manifest.apis.values()]
-    .map((api) => {
-      const { id, pageHref } = api;
+  return [...compilation.manifest.apis.values()].map((api) => {
+    const { id, pageHref } = api;
 
-      return { id, inputPath: normalizePathnameForWindows(new URL(pageHref)) };
-    })
-    .map(({ id, inputPath }) => {
-      return {
-        input: inputPath,
-        output: {
-          dir: `${normalizePathnameForWindows(outputDir)}/api`,
-          entryFileNames: `${id}.js`,
-          chunkFileNames: `${id}.[hash].js`,
-          // force import attributes (`with`) until Rollup properly emits import attributes by default (currently uses `assert`)
-          // https://github.com/rollup/rollup/issues/5685#issuecomment-2379581091
-          importAttributesKey: "with",
-        },
-        plugins: [
-          greenwoodResourceLoader(compilation),
-          nodeResolve(getDefaultNodeExportConditionOptions()),
-          commonjs(),
-          greenwoodImportMetaUrl(compilation),
-          greenwoodSyncApiRoutesOutputPath(compilation),
-          prefixNodeBuiltins(),
-        ],
-        onwarn: (errorObj) => {
-          const { code, message } = errorObj;
+    return {
+      input: normalizePathnameForWindows(new URL(pageHref)),
+      output: {
+        dir: normalizePathnameForWindows(apiOutputDir),
+        entryFileNames: `${id}.js`,
+        chunkFileNames: `${id}.[hash].js`,
+        // force import attributes (`with`) until Rollup properly emits import attributes by default (currently uses `assert`)
+        // https://github.com/rollup/rollup/issues/5685#issuecomment-2379581091
+        importAttributesKey: "with",
+      },
+      plugins: [
+        greenwoodResourceLoader(compilation),
+        nodeResolve(getDefaultNodeExportConditionOptions()),
+        commonjs(),
+        greenwoodImportMetaUrl(compilation),
+        greenwoodSyncApiAndSsrBundles(api, apiOutputDir),
+        prefixNodeBuiltins(),
+      ],
+      onwarn: (errorObj) => {
+        const { code, message } = errorObj;
 
-          switch (code) {
-            case "CIRCULAR_DEPENDENCY":
-              // let this through for WCC + sucrase
-              // Circular dependency: ../../../../../node_modules/sucrase/dist/esm/parser/tokenizer/index.js ->
-              //   ../../../../../node_modules/sucrase/dist/esm/parser/traverser/util.js -> ../../../../../node_modules/sucrase/dist/esm/parser/tokenizer/index.js
-              // Circular dependency: ../../../../../node_modules/sucrase/dist/esm/parser/tokenizer/index.js ->
-              //   ../../../../../node_modules/sucrase/dist/esm/parser/tokenizer/readWord.js -> ../../../../../node_modules/sucrase/dist/esm/parser/tokenizer/index.js
-              // https://github.com/ProjectEvergreen/greenwood/pull/1212
-              // https://github.com/lit/lit/issues/449#issuecomment-416688319
-              break;
-            default:
-              // otherwise, log all warnings from rollup
-              console.debug(message);
-          }
-        },
-      };
-    });
+        switch (code) {
+          case "CIRCULAR_DEPENDENCY":
+            // let this through for WCC + sucrase
+            // Circular dependency: ../../../../../node_modules/sucrase/dist/esm/parser/tokenizer/index.js ->
+            //   ../../../../../node_modules/sucrase/dist/esm/parser/traverser/util.js -> ../../../../../node_modules/sucrase/dist/esm/parser/tokenizer/index.js
+            // Circular dependency: ../../../../../node_modules/sucrase/dist/esm/parser/tokenizer/index.js ->
+            //   ../../../../../node_modules/sucrase/dist/esm/parser/tokenizer/readWord.js -> ../../../../../node_modules/sucrase/dist/esm/parser/tokenizer/index.js
+            // https://github.com/ProjectEvergreen/greenwood/pull/1212
+            // https://github.com/lit/lit/issues/449#issuecomment-416688319
+            break;
+          default:
+            // otherwise, log all warnings from rollup
+            console.debug(message);
+        }
+      },
+    };
+  });
 };
 
 const getRollupConfigForSsrPages = async (compilation, inputs) => {
   const { outputDir } = compilation.context;
 
-  return inputs.map(({ id, inputPath }) => {
+  return inputs.map(({ page, inputPath }) => {
+    const { id } = page;
+
     return {
       input: inputPath,
       output: {
@@ -897,7 +778,7 @@ const getRollupConfigForSsrPages = async (compilation, inputs) => {
         nodeResolve(getDefaultNodeExportConditionOptions()),
         commonjs(),
         greenwoodImportMetaUrl(compilation),
-        greenwoodSyncSsrEntryPointsOutputPaths(compilation),
+        greenwoodSyncApiAndSsrBundles(page, outputDir),
         prefixNodeBuiltins(),
       ],
       onwarn: (errorObj) => {
