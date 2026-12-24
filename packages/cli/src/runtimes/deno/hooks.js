@@ -1,10 +1,3 @@
-import { createRequire } from "node:module";
-
-// With loader hooks registered, Deno's require() of an ES module can't resolve that module's relative imports.
-// node-html-parser is CommonJS and requires the ESM-only entities package, so load it before any hooks are registered.
-// https://github.com/denoland/deno/issues/37129
-createRequire(import.meta.url)("node-html-parser");
-
 const denoLoaderHooks = {
   resolve(specifier, context, nextResolve) {
     // Deno compiles Rollup's native `.node` binding as JavaScript when a load hook is registered.
