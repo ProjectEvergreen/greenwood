@@ -42,7 +42,8 @@
     "jsonc-parser": "^3.3.1"
   },
   "devDependencies": {
-    "@greenwood/cli": "^0.35.2",
-    "miniflare": "5.20261001.0-alpha"
+    "@greenwood/cli": "workspace:*",
+    "miniflare": "5.20261001.0-alpha",
+    "wc-compiler": "~0.24.0"
   }
 }

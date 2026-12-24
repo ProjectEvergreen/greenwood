@@ -13,6 +13,9 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { Runner } from "gallinago";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 
@@ -20,15 +23,24 @@ describe("Initialize a new Greenwood project: ", function () {
   const LABEL = "Scaffolding a new project with dependencies installed through Yarn";
   const APP_NAME = "my-app";
   const initUrl = new URL("../../../src/index.js", import.meta.url);
-  const outputUrl = new URL("./", import.meta.url);
-  const initOutputUrl = new URL(`${APP_NAME}/`, outputUrl);
+  let outputUrl;
+  let initOutputUrl;
   let initRunner;
   let greenwoodRunner;
 
   before(function () {
+    // Scaffold outside the repo so Yarn Classic can install the app's dependencies.
+    // Inside the repo, Yarn reads the root package.json's pnpm pin and refuses to install.
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "greenwood-yarn-"));
+    // Expand Windows short paths like RUNNER~1 so Greenwood and Rollup use the same file paths.
+    // TODO: this should be fixed in Greenwood
+    outputUrl = pathToFileURL(fs.realpathSync.native(tempDir) + path.sep);
+    initOutputUrl = new URL(`${APP_NAME}/`, outputUrl);
+
     this.context = {
       publicDir: new URL("public/", initOutputUrl),
     };
+
     initRunner = new Runner();
     greenwoodRunner = new Runner();
   });
@@ -64,6 +76,6 @@ describe("Initialize a new Greenwood project: ", function () {
   });
 
   after(async function () {
-    await greenwoodRunner.teardown([initOutputUrl]);
+    await initRunner.teardown([outputUrl]);
   });
 });

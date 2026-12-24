@@ -1,9 +1,5 @@
 {
   "version": "0.35.2",
-  "packages": [
-    "packages/*",
-    "www"
-  ],
-  "npmClient": "yarn",
+  "npmClient": "pnpm",
   "$schema": "node_modules/lerna/schemas/lerna-schema.json"
 }

@@ -67,11 +67,11 @@ describe("Build Greenwood With: ", function () {
       // if this gets fixed, we can remove the need for this setup
       // https://github.com/vercel/geist-font/issues/150
       const geistPackageJson = await getDependencyFiles(
-        new URL("../../../../../node_modules/geist/package.json", import.meta.url),
+        new URL("../../../node_modules/geist/package.json", import.meta.url),
         new URL("node_modules/geist/", outputUrl),
       );
       const geistFonts = await getDependencyFiles(
-        new URL("../../../../../node_modules/geist/dist/fonts/geist-sans/*", import.meta.url),
+        new URL("../../../node_modules/geist/dist/fonts/geist-sans/*", import.meta.url),
         new URL("node_modules/geist/dist/fonts/geist-sans/", outputUrl),
       );
 

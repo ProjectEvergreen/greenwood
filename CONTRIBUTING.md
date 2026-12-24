@@ -10,14 +10,13 @@ We're excited for your interest in Greenwood, and maybe even your contribution!
 
 To contribute to the project, you'll want to follow these steps:
 
-1. Install [NodeJS LTS](https://nodejs.org) or [NVM](https://github.com/nvm-sh/nvm) (recommended)
-1. Have [Yarn 1.x](https://yarnpkg.com/) installed
-1. Have the latest version of [PNPM](https://pnpm.io/) installed (for running PNPM based init package tests)
-1. Have the latest version of [Deno](https://deno.com/) installed (for running Deno related tests)
 1. Clone the repository
-1. For NVM users, run `nvm use`
-1. Run `yarn install`
-1. For Windows developers, run `npx puppeteer browsers install chrome`
+1. Install the [Node.js](https://nodejs.org) version in [_.nvmrc_](./.nvmrc). If you use [NVM](https://github.com/nvm-sh/nvm), run `nvm install` and `nvm use`
+1. Install [pnpm](https://pnpm.io/installation) using the version pinned in the `packageManager` field of the root [_package.json_](./package.json)
+1. Install [Yarn Classic (1.x)](https://classic.yarnpkg.com/) and make sure `yarn` is on your `PATH` for the `@greenwood/init` test that installs a scaffolded project with Yarn
+1. Install [Deno](https://deno.com/) `^2.9.3` to run the Deno test suites
+1. Run `pnpm install`
+1. On Windows, run `pnpm exec puppeteer browsers install chrome`
 
 ## Values
 
@@ -70,12 +69,12 @@ Our standard issue template requests the following information to be provided:
 
 Pull requests are the best!  To best help facilitate contributions to the project, we have [**Conventional Commits**](https://www.conventionalcommits.org/) configured for the project to walk you through preparing commits in the format of `<type>(<scope>): #<issue> <summary of change>`, e.g. _bug(cli): #123 fixed bug with the thing_.
 
-Make sure you have run `yarn lint`, `yarn format` and `yarn test` to prepare your commit.
+Make sure you have run `pnpm run lint`, `pnpm run format` and `pnpm run test` to prepare your commit.
 
 Then, after staging your files with `git add`, you can initiate the commit "wizard" by running:
 
 ```sh
-$ yarn commit
+$ pnpm run commit
 ```
 
 The following will be required:
@@ -91,26 +90,27 @@ Greenwood relies on a large set of test suites that are very behavior / outcome 
 
 ### Running Tests
 
-To verify compliance with coverage and watermark thresholds (what CI checks against), use:
+Run the coverage and loader suites from the repository root.
 
 ```shell
-$ yarn test
-$ yarn test:loaders
+$ pnpm run test
+$ pnpm run test:loaders
 ```
 
 To run tests in watch mode, use:
 
 ```shell
-$ yarn test:tdd
+$ pnpm run test:tdd
 ```
 
-To run tests for deno, use the deno specific commands and run them with `deno`
+Run the Deno suites with the following commands.
+
 ```
 $ deno task test:deno
 $ deno task test:loaders:deno
 ```
 
-> _Mocha runs test files in parallel, using `os.availableParallelism()` for the worker count by default. Override the worker count with `yarn test --jobs 4`, or run serially with `yarn test --no-parallel` when debugging or using `describe.only` / `it.only`. Watch mode runs serially._
+> _Mocha runs test files in parallel, using `os.availableParallelism()` for the worker count by default. Override the worker count with `pnpm run test --jobs 4`, or run serially with `pnpm run test --no-parallel` when debugging or using `describe.only` / `it.only`. Watch mode runs serially._
 
 Below are some tips to help with running / debugging tests:
 - For tests that start a server, follow the [server test setup](#server-tests) below.
@@ -293,7 +293,7 @@ Test cases that exercise custom loaders for SSR and pre-rendering use cases will
 
     await runner.runCommand(/* ... */);
     ```
-1. Run `yarn test:loaders`
+1. Run `pnpm run test:loaders`
 
 ### Code Content Testing
 
@@ -301,16 +301,14 @@ In some cases tests may actually check for specific build output contents to con
 
 ## Dependency Management
 
-To add and remove packages for any workspace, make sure you `cd` into the directory with the _package.json_ first, before running `yarn add` or `yarn remove`.
-
-For example:
+Run `pnpm add` or `pnpm remove` in the package directory, or use `--filter` from the repository root to select a workspace package.
 
 ```shell
-$ cd packages/cli
-$ yarn add <package>
+$ pnpm --filter @greenwood/cli add <package>
+$ pnpm --filter @greenwood/cli remove <package>
 ```
 
-> 🗒️ _For adding packages to the workspace (top level `package.json`) you will need to run the `yarn` command from the root and pass the `-W` flag_
+Use `pnpm add -wD <package>` for a development dependency shared at the workspace root. Commit the updated _pnpm-lock.yaml_ alongside the changed _package.json_.
 
 ## Types
 
@@ -381,39 +379,43 @@ The [structure](https://github.com/ProjectEvergreen/greenwood/tree/master/packag
 
 ## Release Management
 
-Lerna (specifically `lerna publish`) will be used to release all packages under a single version bump.  Lerna configuration can be found in _lerna.json_ at the root of the repo.  All packages are managed using [Yarn (1.x) workspaces](https://classic.yarnpkg.com/lang/en/docs/workspaces/).
+Greenwood uses Lerna to version all packages together.  Our [Lerna configuration](./lerna.json) uses pnpm to discover the workspaces listed in [_pnpm-workspace.yaml_](./pnpm-workspace.yaml).  The _www_ workspace gets the same version bump but stays private.
 
-Assuming you are logged into **npm** locally and have 2FA access to publish, the following workflows should be used.  Lerna should then prompt you through the steps to pick the version and all packages that will get updated.
+Run the following commands from the root of the repo.  Before publishing, make sure you're logged into **npm** locally and have 2FA access.
 
 ### Dry Run
 
-To test Lerna's publishing output to see what changes it would make, you can run Lerna in "dry run" mode using the following command:
-
-> 🚨 _Make sure to cancel (Ctrl+C) in the terminal when prompted with the OTP prompt for npm publishing._
+Use `pnpm pack` to preview the files each public package would ship at its current version.
 
 ```sh
-# from the root of the repo
-$ yarn lerna publish --force-publish --no-git-tag-version --no-push
+$ pnpm --filter '@greenwood/*' pack --dry-run
+```
+
+To preview version changes, select a version in Lerna and **answer No** when asked to create the versions.  Answering Yes writes the changes locally.
+
+```sh
+$ pnpm run lerna version --force-publish --no-git-tag-version --no-push
 ```
 
 ### Alpha (Pre) Release
 
-When working on a new minor release line, releases will be cut with an **-alpha.N** suffix / tag, e.g. **v0.33.0-alpha.1**.  This ensures that new release lines can be tested without impacting what is tagged as **latest** in NPM, leveraging NPM's concept of [dist tags](https://docs.npmjs.com/cli/v8/commands/npm-dist-tag).
-
-To generate an alpha release, run:
+Use the `alpha` [dist-tag](https://docs.npmjs.com/cli/v8/commands/npm-dist-tag) to test a new minor release without moving `latest` on npm.
 
 ```sh
-# from the root of the repo
-$ yarn lerna publish --force-publish --dist-tag alpha
+$ pnpm run lerna publish --force-publish --dist-tag alpha
 ```
 
-> 🗒️ _Typically you will want to select the **Custom Preminor** option from the list, which Lerna should then appropriately yield  tp the expected version.  But do double check and make sure the version bump is correct!_
+Select **Preminor** for the first alpha (e.g. `0.36.0-alpha.0`).  For subsequent alphas, select **Custom Prerelease** and use `alpha` as the identifier.  Check the proposed version before confirming.
 
 ### Standard Release
 
-For a formal release, e.g. **latest**, run the following command:
+**Before publishing a new stable minor release**, manually bump the `@greenwood/cli` range in each plugin's `peerDependencies`.  Lerna [doesn't update these ranges](https://github.com/lerna/lerna/issues/2402) when it bumps the workspace versions.  Patch releases don't need this step.
+
+For example, to prepare for `0.36.0`, change `^0.35.0` to `^0.36.0` and keep `workspace:*` in `devDependencies`.  Merge the peer dependency changes before publishing.
+
+Use the following command to publish to `latest` on npm.
+
 ```sh
-# from the root of the repo
-$ yarn lerna publish --force-publish
+$ pnpm run lerna publish --force-publish
 ```
 

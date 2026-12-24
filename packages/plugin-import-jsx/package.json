@@ -44,6 +44,6 @@
     "wc-compiler": "~0.24.0"
   },
   "devDependencies": {
-    "@greenwood/cli": "^0.35.2"
+    "@greenwood/cli": "workspace:*"
   }
 }
