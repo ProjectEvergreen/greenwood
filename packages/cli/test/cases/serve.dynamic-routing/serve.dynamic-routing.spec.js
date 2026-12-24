@@ -19,6 +19,8 @@
  *         [id].ts
  *     blog/
  *       [slug].ts
+ *     events/
+ *       [id].js # staticExport = true
  *     product/
  *       [name].js
  *       special.html
@@ -37,6 +39,7 @@ describe("Serve Greenwood With: ", function () {
   const outputUrl = new URL("./", import.meta.url);
   let hostname;
   let runner;
+  let stderr = "";
 
   before(function () {
     this.context = {
@@ -49,7 +52,12 @@ describe("Serve Greenwood With: ", function () {
   describe(LABEL, function () {
     before(async function () {
       await runner.setup(outputUrl);
-      await runner.runCommand(cliUrl, { args: "build" });
+      await runner.runCommand(cliUrl, {
+        args: "build",
+        onStdErr: (chunk) => {
+          stderr += chunk;
+        },
+      });
 
       hostname = await startServer(runner, cliUrl, "serve");
       this.context.hostname = hostname;
@@ -151,6 +159,33 @@ describe("Serve Greenwood With: ", function () {
           expect(headings.length).to.equal(1);
           expect(headings[0].textContent).to.equal(label);
         }
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1904
+    describe("A dynamic SSR page with page-level staticExport and no getStaticPaths", function () {
+      it("should warn that the page cannot be statically exported", function () {
+        expect(stderr).to.contain(
+          "Static export warning: the dynamic route /events/[id]/ has no getStaticPaths",
+        );
+      });
+
+      it("should skip the literal dynamic route during static export", async function () {
+        const files = await Array.fromAsync(
+          fs.glob("events/[[]id[]]/index.html", { cwd: this.context.publicDir }),
+        );
+
+        expect(files.length).to.equal(0);
+      });
+
+      it("should render the requested event ID at runtime", async function () {
+        const response = await fetch(`${hostname}/events/42/`);
+        const dom = new JSDOM(await response.text());
+        const headings = dom.window.document.querySelectorAll("body > h1");
+
+        expect(response.status).to.equal(200);
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("42");
       });
     });
 
