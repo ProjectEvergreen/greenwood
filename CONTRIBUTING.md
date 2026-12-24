@@ -379,39 +379,43 @@ The [structure](https://github.com/ProjectEvergreen/greenwood/tree/master/packag
 
 ## Release Management
 
-Lerna (specifically `lerna publish`) will be used to release all packages under a single version bump.  Lerna configuration can be found in _lerna.json_ at the root of the repo.  All packages are managed using [pnpm workspaces](https://pnpm.io/workspaces).
+Greenwood uses Lerna to version all packages together.  Our [Lerna configuration](./lerna.json) uses pnpm to discover the workspaces listed in [_pnpm-workspace.yaml_](./pnpm-workspace.yaml).  The _www_ workspace gets the same version bump but stays private.
 
-Assuming you are logged into **npm** locally and have 2FA access to publish, the following workflows should be used.  Lerna should then prompt you through the steps to pick the version and all packages that will get updated.
+Run the following commands from the root of the repo.  Before publishing, make sure you're logged into **npm** locally and have 2FA access.
 
 ### Dry Run
 
-To test Lerna's publishing output to see what changes it would make, you can run Lerna in "dry run" mode using the following command:
-
-> 🚨 _Make sure to cancel (Ctrl+C) in the terminal when prompted with the OTP prompt for npm publishing._
+Use `pnpm pack` to preview the files each public package would ship at its current version.
 
 ```sh
-# from the root of the repo
-$ yarn lerna publish --force-publish --no-git-tag-version --no-push
+$ pnpm --filter '@greenwood/*' pack --dry-run
+```
+
+To preview version changes, select a version in Lerna and **answer No** when asked to create the versions.  Answering Yes writes the changes locally.
+
+```sh
+$ pnpm lerna version --force-publish --no-git-tag-version --no-push
 ```
 
 ### Alpha (Pre) Release
 
-When working on a new minor release line, releases will be cut with an **-alpha.N** suffix / tag, e.g. **v0.33.0-alpha.1**.  This ensures that new release lines can be tested without impacting what is tagged as **latest** in NPM, leveraging NPM's concept of [dist tags](https://docs.npmjs.com/cli/v8/commands/npm-dist-tag).
-
-To generate an alpha release, run:
+Use the `alpha` [dist-tag](https://docs.npmjs.com/cli/v8/commands/npm-dist-tag) to test a new minor release without moving `latest` on npm.
 
 ```sh
-# from the root of the repo
-$ yarn lerna publish --force-publish --dist-tag alpha
+$ pnpm lerna publish --force-publish --dist-tag alpha
 ```
 
-> 🗒️ _Typically you will want to select the **Custom Preminor** option from the list, which Lerna should then appropriately yield  tp the expected version.  But do double check and make sure the version bump is correct!_
+Select **Preminor** for the first alpha (e.g. `0.36.0-alpha.0`).  For subsequent alphas, select **Custom Prerelease** and use `alpha` as the identifier.  Check the proposed version before confirming.
 
 ### Standard Release
 
-For a formal release, e.g. **latest**, run the following command:
+**Before publishing a new stable minor release**, manually bump the `@greenwood/cli` range in each plugin's `peerDependencies`.  Lerna [doesn't update these ranges](https://github.com/lerna/lerna/issues/2402) when it bumps the workspace versions.  Patch releases don't need this step.
+
+For example, to prepare for `0.36.0`, change `^0.35.0` to `^0.36.0` and keep `workspace:*` in `devDependencies`.  Merge the peer dependency changes before publishing.
+
+Use the following command to publish to `latest` on npm.
+
 ```sh
-# from the root of the repo
-$ yarn lerna publish --force-publish
+$ pnpm lerna publish --force-publish
 ```
 
