@@ -31,5 +31,5 @@ jobs:
           bash ./.github/workflows/chromium-lib-install.sh
       - name: Test
         run: |
-          pnpm test:loaders
-          pnpm test:loaders:options
+          pnpm run test:loaders
+          pnpm run test:loaders:options

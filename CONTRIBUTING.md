@@ -394,7 +394,7 @@ $ pnpm --filter '@greenwood/*' pack --dry-run
 To preview version changes, select a version in Lerna and **answer No** when asked to create the versions.  Answering Yes writes the changes locally.
 
 ```sh
-$ pnpm lerna version --force-publish --no-git-tag-version --no-push
+$ pnpm run lerna version --force-publish --no-git-tag-version --no-push
 ```
 
 ### Alpha (Pre) Release
@@ -402,7 +402,7 @@ $ pnpm lerna version --force-publish --no-git-tag-version --no-push
 Use the `alpha` [dist-tag](https://docs.npmjs.com/cli/v8/commands/npm-dist-tag) to test a new minor release without moving `latest` on npm.
 
 ```sh
-$ pnpm lerna publish --force-publish --dist-tag alpha
+$ pnpm run lerna publish --force-publish --dist-tag alpha
 ```
 
 Select **Preminor** for the first alpha (e.g. `0.36.0-alpha.0`).  For subsequent alphas, select **Custom Prerelease** and use `alpha` as the identifier.  Check the proposed version before confirming.
@@ -416,6 +416,6 @@ For example, to prepare for `0.36.0`, change `^0.35.0` to `^0.36.0` and keep `wo
 Use the following command to publish to `latest` on npm.
 
 ```sh
-$ pnpm lerna publish --force-publish
+$ pnpm run lerna publish --force-publish
 ```
 

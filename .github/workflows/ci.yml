@@ -31,16 +31,16 @@ jobs:
           bash ./.github/workflows/chromium-lib-install.sh
       - name: Lint
         run: |
-          pnpm lint
+          pnpm run lint
       - name: Check Formatting
         run: |
           pnpm run format:check
       - name: Test
         run: |
-          pnpm test
+          pnpm run test
       - name: Build
         run: |
-          pnpm clean && pnpm build
+          pnpm run clean && pnpm run build
       - name: Commitlint Check
         if: github.event_name == 'push'
-        run: pnpm commit:lint
+        run: pnpm run commit:lint

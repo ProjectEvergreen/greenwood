@@ -44,8 +44,8 @@ jobs:
           pnpm exec puppeteer browsers install chrome
       - name: Test
         run: |
-          pnpm test:loaders:win
-          pnpm test:loaders:win:options
+          pnpm run test:loaders:win
+          pnpm run test:loaders:win:options
       - name: Upload Node crash dumps
         if: ${{ failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

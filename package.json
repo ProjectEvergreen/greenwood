@@ -21,7 +21,7 @@
     "test:loaders:win": "cross-env BROWSERSLIST_IGNORE_OLD_DATA=true __GWD_ROLLUP_MODE__=strict NODE_NO_WARNINGS=1 node --import file:\\\\%cd%\\test\\test-register-node.js ./node_modules/mocha/bin/mocha.js --exclude \"packages/init/test/cases/init.options.install-deno/**\" --exclude \"packages/*/test/cases/*.deno-*/**\" \"./packages/*/test/**/*.spec.js\"",
     "test:loaders:options": "cross-env BROWSERSLIST_IGNORE_OLD_DATA=true __GWD_ROLLUP_MODE__=strict NODE_NO_WARNINGS=1 NODE_OPTIONS=\"--import=$(pwd)/test/test-register-node.js\" mocha --exclude \"packages/init/test/cases/init.options.install-deno/**\" \"./packages/*/test/cases/loaders-*/*.spec.js\"",
     "test:loaders:win:options": "cross-env BROWSERSLIST_IGNORE_OLD_DATA=true __GWD_ROLLUP_MODE__=strict NODE_NO_WARNINGS=1 NODE_OPTIONS=\"--import=file:///%cd:\\=/%/test/test-register-node.js\" mocha --exclude \"packages/init/test/cases/init.options.install-deno/**\" \"./packages/*/test/cases/loaders-*/*.spec.js\"",
-    "test:tdd": "pnpm test --no-parallel --watch",
+    "test:tdd": "pnpm run test --no-parallel --watch",
     "lint": "pnpm run lint:ls && pnpm run lint:js && pnpm run lint:types",
     "lint:js": "eslint",
     "lint:ls": "ls-lint",

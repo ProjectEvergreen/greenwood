@@ -1,6 +1,6 @@
 [build]
   publish = "www/public/"
-  command = "pnpm exec puppeteer browsers install chrome && pnpm build"
+  command = "pnpm exec puppeteer browsers install chrome && pnpm run build"
 
 [build.processing]
   skip_processing = true
