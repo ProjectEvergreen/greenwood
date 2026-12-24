@@ -29,8 +29,10 @@
  *       asset.js
  *       v1/greeting.js
  *   scripts/ -> ../scripts/
+ *     dynamic.js
  *     entry.js
  *     message.js
+ *     reexports.js
  *     theme.css
  *     data.json
  *   styles/ -> ../styles/
@@ -175,6 +177,7 @@ describe("Build Greenwood With: ", function () {
 
   describe("Scripts linked from a sibling directory", function () {
     const appUrl = new URL("./app/", outputUrl);
+    const appPublicDir = new URL("./public/", appUrl);
     const sharedScripts = new URL("./src/scripts", appUrl);
     const appRunner = new Runner();
 
@@ -185,12 +188,18 @@ describe("Build Greenwood With: ", function () {
       await appRunner.runCommand(cliUrl, { args: "build" });
     });
 
-    it("should resolve CSS and JSON imports from the shared script", async function () {
-      const { styles, data } = await readImportedAssets(new URL("./public/", appUrl), "entry");
+    for (const [entry, syntax] of [
+      ["entry", "static imports"],
+      ["dynamic", "dynamic imports"],
+      ["reexports", "re-exports"],
+    ]) {
+      it(`should resolve CSS and JSON ${syntax} from a linked script`, async function () {
+        const { styles, data } = await readImportedAssets(appPublicDir, entry);
 
-      expect(styles).to.equal("article{color:red}");
-      expect(data.message).to.equal("Hello from the aliased directory");
-    });
+        expect(styles).to.equal("article{color:red}");
+        expect(data.message).to.equal("Hello from the aliased directory");
+      });
+    }
 
     after(async function () {
       await appRunner.teardown([...getOutputTeardownFiles(appUrl), sharedScripts]);

@@ -545,16 +545,27 @@ function greenwoodSyncImportAttributes(compilation) {
           continue;
         }
 
-        const { body } = acorn.parse(chunk.code, ACORN_OPTIONS);
-
-        // A hashed filename can change the length of an import.
-        // Work backwards so each replacement leaves the positions of the remaining imports intact.
-        for (const node of body.reverse()) {
-          if (node.type !== "ImportDeclaration") {
-            continue;
+        const specifiers = [];
+        const collectSpecifier = ({ source }) => {
+          // Local exports have no source, and computed import paths are only known at runtime.
+          if (source?.type === "Literal" && typeof source.value === "string") {
+            specifiers.push(source);
           }
+        };
 
-          const { value, start, end } = node.source;
+        // Checking only top-level import declarations misses CSS and JSON paths in
+        // `export ... from` statements and nested `import()` calls. Walk the whole chunk
+        // so those paths also point to the files emitted by the build.
+        walk.simple(acorn.parse(chunk.code, ACORN_OPTIONS), {
+          ImportDeclaration: collectSpecifier,
+          ImportExpression: collectSpecifier,
+          ExportNamedDeclaration: collectSpecifier,
+          ExportAllDeclaration: collectSpecifier,
+        });
+
+        // Hashed filenames can change the length of a path. Replace the last one first
+        // so the remaining offsets still point to the original source text.
+        for (const { value, start, end } of specifiers.sort((a, b) => b.start - a.start)) {
           const extension = value.split(".").pop();
 
           if (!externalizedResources.includes(extension)) {
@@ -562,6 +573,11 @@ function greenwoodSyncImportAttributes(compilation) {
           }
 
           const url = new URL(value, compilation.context.projectDirectory);
+
+          if (url.protocol !== "file:") {
+            continue;
+          }
+
           const resource = compilation.resources.get(url.pathname);
           const inline = resource?.optimizationAttr === "inline" || optimization === "inline";
 
