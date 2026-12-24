@@ -32,9 +32,8 @@ describe("Initialize a new Greenwood project: ", function () {
     // Scaffold outside the repo so Yarn Classic can install the app's dependencies.
     // Inside the repo, Yarn reads the root package.json's pnpm pin and refuses to install.
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "greenwood-yarn-"));
-    // Expand Windows short paths like RUNNER~1 so Greenwood and Rollup use the same file paths.
-    // TODO: this should be fixed in Greenwood
-    outputUrl = pathToFileURL(fs.realpathSync.native(tempDir) + path.sep);
+
+    outputUrl = pathToFileURL(tempDir + path.sep);
     initOutputUrl = new URL(`${APP_NAME}/`, outputUrl);
 
     this.context = {
