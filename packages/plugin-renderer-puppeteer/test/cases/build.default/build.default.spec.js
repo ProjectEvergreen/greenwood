@@ -159,7 +159,7 @@ describe("Build Greenwood With: ", function () {
           dom.window.document.querySelectorAll("head > script:not([src])"),
         ).filter((tag) => !tag.getAttribute("data-gwd"))[0];
         const regex = new RegExp(
-          `import"/lit-element\\.${HASH_REGEX}\\.js";document\\.getElementsByClassName\\("output-script-inline"\\)\\[0\\]\\.innerHTML="script tag module inline";//# sourceMappingURL=${HASH_REGEX}\\.${HASH_REGEX}\\.js\\.map`,
+          `import"/lit-element\\.${HASH_REGEX}\\.js";document\\.getElementsByClassName\\("output-script-inline"\\)\\[0\\]\\.innerHTML="script tag module inline";//# sourceMappingURL=\\/${HASH_REGEX}\\.${HASH_REGEX}\\.js\\.map`,
         );
         expect(inlineScriptTag.textContent.replace("\n", "")).to.match(regex);
       });
