@@ -9,6 +9,10 @@
  * greenwood build
  *
  * User Workspace
+ * app/
+ *   src/
+ *     pages/index.html
+ *     scripts/ -> ../../scripts/
  * settings.json
  * src/
  *   sidebar.js
@@ -38,6 +42,18 @@ import { expect } from "chai";
 import fs from "node:fs/promises";
 import { Runner } from "gallinago";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
+
+// Follow the URLs in the generated JavaScript to verify what the browser would load.
+async function readImportedAssets(publicDir, entry) {
+  const scripts = await Array.fromAsync(fs.glob(`${entry}.*.js`, { cwd: publicDir }));
+  const code = await fs.readFile(new URL(scripts[0], publicDir), "utf-8");
+  const stylesheet = code.match(/\/(theme\.[\w-]+\.css)/)[1];
+  const json = code.match(/\/(data\.[\w-]+\.json)/)[1];
+  const styles = await fs.readFile(new URL(stylesheet, publicDir), "utf-8");
+  const data = JSON.parse(await fs.readFile(new URL(json, publicDir), "utf-8"));
+
+  return { styles, data };
+}
 
 // https://github.com/ProjectEvergreen/greenwood/issues/1973
 describe("Build Greenwood With: ", function () {
@@ -104,12 +120,7 @@ describe("Build Greenwood With: ", function () {
       ["sidebar", "aside{color:blue}", "Hello from the sidebar"],
     ]) {
       it(`should keep the correct theme.css and data.json imports for ${entry}.js`, async function () {
-        const scripts = await Array.fromAsync(fs.glob(`${entry}.*.js`, { cwd: publicDir }));
-        const code = await fs.readFile(new URL(scripts[0], publicDir), "utf-8");
-        const stylesheet = code.match(/\/(theme\.[\w-]+\.css)/)[1];
-        const json = code.match(/\/(data\.[\w-]+\.json)/)[1];
-        const styles = await fs.readFile(new URL(stylesheet, publicDir), "utf-8");
-        const data = JSON.parse(await fs.readFile(new URL(json, publicDir), "utf-8"));
+        const { styles, data } = await readImportedAssets(publicDir, entry);
 
         expect(styles).to.equal(css);
         expect(data.message).to.equal(message);
@@ -159,6 +170,30 @@ describe("Build Greenwood With: ", function () {
       expect(api.assets).to.have.lengthOf(1);
       expect(api.assets[0]).to.match(/\/api\/assets\/message-.+\.txt$/);
       expect(body.trim()).to.equal("Hello from the linked asset");
+    });
+  });
+
+  describe("Scripts linked from a sibling directory", function () {
+    const appUrl = new URL("./app/", outputUrl);
+    const sharedScripts = new URL("./src/scripts", appUrl);
+    const appRunner = new Runner();
+
+    before(async function () {
+      // Build from app/ so the real entry point lives outside the project directory.
+      await appRunner.setup(appUrl);
+      await fs.symlink(new URL("./scripts", outputUrl), sharedScripts, "junction");
+      await appRunner.runCommand(cliUrl, { args: "build" });
+    });
+
+    it("should resolve CSS and JSON imports from the shared script", async function () {
+      const { styles, data } = await readImportedAssets(new URL("./public/", appUrl), "entry");
+
+      expect(styles).to.equal("article{color:red}");
+      expect(data.message).to.equal("Hello from the aliased directory");
+    });
+
+    after(async function () {
+      await appRunner.teardown([...getOutputTeardownFiles(appUrl), sharedScripts]);
     });
   });
 

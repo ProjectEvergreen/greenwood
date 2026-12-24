@@ -598,7 +598,8 @@ function greenwoodSyncImportAttributes(compilation) {
 }
 
 const getRollupConfigForBrowserScripts = async (compilation) => {
-  const { outputDir } = compilation.context;
+  const { outputDir, projectDirectory } = compilation.context;
+  const projectPath = normalizePathnameForWindows(projectDirectory);
   const input = [...compilation.resources.values()]
     .filter((resource) => resource.type === "script")
     .map((resource) => normalizePathnameForWindows(resource.sourcePathURL));
@@ -621,6 +622,14 @@ const getRollupConfigForBrowserScripts = async (compilation) => {
         entryFileNames: "[name].[hash].js",
         chunkFileNames: "[name].[hash].js",
         assetFileNames: "[name].[hash].[ext]",
+        // When a script is symlinked from outside the project, Rollup may generate import paths relative to the project's parent.
+        // Keep CSS and JSON paths relative to the project so Greenwood doesn't add the directory name twice.
+        // https://github.com/ProjectEvergreen/greenwood/issues/1973
+        paths(id) {
+          if (path.isAbsolute(id) && externalizedResources.includes(path.extname(id).slice(1))) {
+            return path.relative(projectPath, id).replaceAll("\\", "/");
+          }
+        },
         sourcemap: true,
         // force import attributes (`with`) until Rollup properly emits import attributes by default (currently uses `assert`)
         // https://github.com/rollup/rollup/issues/5685#issuecomment-2379581091
