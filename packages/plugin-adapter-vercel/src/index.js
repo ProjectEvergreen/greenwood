@@ -177,7 +177,7 @@ async function vercelAdapter(compilation, options) {
   };
 
   if (dynamicRoutes.length > 0) {
-    vercelConfig.routes = dynamicRoutes;
+    vercelConfig.routes = [{ handle: "filesystem" }, ...dynamicRoutes];
   }
 
   await fs.writeFile(new URL("./config.json", adapterOutputUrl), JSON.stringify(vercelConfig));

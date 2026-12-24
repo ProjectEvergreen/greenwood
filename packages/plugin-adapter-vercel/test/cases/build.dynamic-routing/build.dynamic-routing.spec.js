@@ -21,6 +21,7 @@
  *       [name].js # uses getStaticPaths
  *     blog/
  *       [slug].js
+ *       featured.html
  *     event/
  *       title.js # has staticExport = true
  */
@@ -69,9 +70,22 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should output the expected configuration file for the build output", function () {
-        expect(configFile).to.be.equal(
-          '{"version":3,"routes":[{"src":"/blog/(?<slug>[^/]+)/","dest":"/blog/[slug]"},{"src":"/api/product/(?<id>[^/]+)","dest":"/api/product/[id]"}]}',
-        );
+        expect(JSON.parse(configFile)).to.deep.equal({
+          version: 3,
+          routes: [
+            {
+              handle: "filesystem",
+            },
+            {
+              src: "/blog/(?<slug>[^/]+)/",
+              dest: "/blog/[slug]",
+            },
+            {
+              src: "/api/product/(?<id>[^/]+)",
+              dest: "/api/product/[id]",
+            },
+          ],
+        });
       });
 
       it("should output the expected package.json for each serverless function", function () {
@@ -138,6 +152,18 @@ describe("Build Greenwood With: ", function () {
         expect(headings.length).to.be.equal(1);
         expect(headings[0].textContent).to.be.equal(slug);
         expect(headers.get("content-type")).to.be.equal("text/html");
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1906
+    describe("A static page next to an SSR page with a dynamic route segment", function () {
+      it("should output static HTML for the static page", async function () {
+        const html = await fs.readFile(
+          new URL("./static/blog/featured/index.html", vercelOutputFolder),
+          "utf-8",
+        );
+
+        expect(html).to.contain("<h1>Static featured post</h1>");
       });
     });
 
