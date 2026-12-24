@@ -6,7 +6,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { parse, walk } from "css-tree";
+import { generate, parse, walk } from "css-tree";
 import { hashString } from "../../lib/hashing-utils.js";
 import {
   getResolvedHrefFromPathnameShortcut,
@@ -15,6 +15,22 @@ import {
 import { resolve } from "../../lib/vendor/import-meta-resolve.js";
 import { isLocalLink, fileUrlToResolvedPrefixPath } from "../../lib/resource-utils.js";
 import { derivePackageRoot } from "../../lib/walker-package-ranger.js";
+
+function wrapImportConditions(css, conditions) {
+  return conditions.reduceRight((wrapped, condition) => {
+    const prelude = generate(condition);
+
+    if (condition.type === "MediaQueryList") {
+      return `@media ${prelude}{${wrapped}}`;
+    } else if (condition.name === "supports") {
+      return `@supports ${prelude.slice("supports".length)}{${wrapped}}`;
+    } else if (condition.type === "Function") {
+      return `@layer ${prelude.slice("layer(".length, -1)}{${wrapped}}`;
+    } else {
+      return `@layer{${wrapped}}`;
+    }
+  }, css);
+}
 
 function bundleCss(body, sourceUrl, compilation, workingUrl) {
   const { projectDirectory, outputDir, userWorkspace, scratchDir } = compilation.context;
@@ -29,12 +45,9 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
     enter: function (node, item) {
       const { type, name, value, children } = node;
 
-      if (
-        (type === "String" || type === "Url") &&
-        this.atrulePrelude &&
-        this.atrule.name === "import"
-      ) {
-        const { value } = node;
+      if (type === "AtrulePrelude" && this.atrule.name === "import") {
+        const [source, ...conditions] = children.toArray();
+        const { value } = source;
         const segments = value.split("/") ?? "";
         const isBareSpecifier =
           segments[0].startsWith("@") ||
@@ -50,7 +63,10 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
 
             const importContents = fs.readFileSync(resolvedUrl, "utf-8");
 
-            optimizedCss += bundleCss(importContents, sourceUrl, compilation, resolvedUrl);
+            optimizedCss += wrapImportConditions(
+              bundleCss(importContents, sourceUrl, compilation, resolvedUrl),
+              conditions,
+            );
           } else if (isBareSpecifier) {
             const parent = workingUrl ?? sourceUrl;
             const relativeUrl = new URL(`./${value}`, parent);
@@ -61,13 +77,18 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
                 : new URL(resolve(value, parent));
             const importContents = fs.readFileSync(resolvedUrl, "utf-8");
 
-            optimizedCss += bundleCss(importContents, sourceUrl, compilation, resolvedUrl);
+            optimizedCss += wrapImportConditions(
+              bundleCss(importContents, sourceUrl, compilation, resolvedUrl),
+              conditions,
+            );
           } else {
             console.warn(`Unable to resolve ${value} from file => ${sourceUrl}`);
           }
         } else {
-          optimizedCss += `@import url('${value}');`;
+          optimizedCss += `@import url('${value}')${conditions.map((condition) => ` ${generate(condition)}`).join("")};`;
         }
+
+        return walk.skip;
       } else if (type === "Url" && this.atrule?.name !== "import") {
         if (!isLocalLink(value) || value.startsWith("data:")) {
           optimizedCss += `url('${value}')`;

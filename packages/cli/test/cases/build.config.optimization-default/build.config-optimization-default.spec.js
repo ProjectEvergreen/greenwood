@@ -5,6 +5,7 @@
  * User Result
  * Should generate a Greenwood build that preloads all <script> and <link> tags
  * Should inline CSS reached through relative paths, export maps, and #/ import aliases.
+ * Should keep the layer, supports, and media conditions of CSS @import rules.
  * Should bundle JavaScript modules referenced through #/ import aliases.
  *
  * User Command
@@ -25,7 +26,9 @@
  *   pages/
  *     index.html
  *   styles/
+ *     grid.css
  *     main-$&.css
+ *     print.css
  *     theme.css
  *     tokens.css
  *   system/
@@ -162,6 +165,7 @@ describe("Build Greenwood With: ", function () {
           expect(preloadLinkTags[1].getAttribute("crossorigin")).to.equal("anonymous");
         });
 
+        // https://github.com/ProjectEvergreen/greenwood/issues/1923
         // test custom CSS bundling
         it("should have the expect preload CSS content in the file", async function () {
           const cssFiles = await glob.promise(

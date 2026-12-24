@@ -4,3 +4,6 @@
 
 @import url('./tokens.css');
 @import url('https://fonts.googleapis.com/css?family=Raleway&display=swap');
+@import url('./print.css') print;
+@import url('./grid.css') layer(base) supports(display: grid) screen and (min-width: 600px);
+@import url('https://fonts.googleapis.com/css?family=Lato&display=swap') screen;
