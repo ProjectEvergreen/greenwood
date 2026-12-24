@@ -76,7 +76,12 @@ function getParamsFromSegment(compilation, segment, route) {
 
 // get the full route for a static path
 function getStaticRouteFromDynamicRoute(dynamicStaticPath, segment, route) {
-  return `${route.replace(`[${segment.key}]`, () => dynamicStaticPath.params[segment.key])}`;
+  // encode characters that would otherwise end or split the URL pathname
+  return `${route.replace(`[${segment.key}]`, () =>
+    String(dynamicStaticPath.params[segment.key]).replace(/[#?\\]/g, (char) =>
+      encodeURIComponent(char),
+    ),
+  )}`;
 }
 
 // decodeURIComponent throws URIError on a "%" that does not start a valid escape
