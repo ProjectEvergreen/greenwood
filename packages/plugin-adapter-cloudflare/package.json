@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-adapter-cloudflare",
-  "version": "0.35.2",
+  "version": "0.36.0-alpha.0",
   "description": "A Greenwood plugin for deploying static and full-stack applications to Cloudflare Workers with Static Assets.",
   "repository": {
     "type": "git",

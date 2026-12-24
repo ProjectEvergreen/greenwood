@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-renderer-lit",
-  "version": "0.35.2",
+  "version": "0.36.0-alpha.0",
   "description": "A server-side rendering plugin for Lit based Greenwood projects.",
   "repository": {
     "type": "git",

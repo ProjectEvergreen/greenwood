@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-renderer-puppeteer",
-  "version": "0.35.2",
+  "version": "0.36.0-alpha.0",
   "description": "A Greenwood plugin to allow headless browser rendering with Puppeteer.",
   "repository": {
     "type": "git",

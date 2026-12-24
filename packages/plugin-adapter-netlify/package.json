@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-adapter-netlify",
-  "version": "0.35.2",
+  "version": "0.36.0-alpha.0",
   "description": "A Greenwood plugin for supporting Netlify serverless and edge runtimes.",
   "repository": {
     "type": "git",
