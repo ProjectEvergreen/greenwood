@@ -206,8 +206,8 @@ function isPrerenderScript(script) {
   );
 }
 
-async function getScriptResources(html, context, development = false) {
-  const root = parse(html, {
+function parseResourceDocument(html) {
+  return parse(html, {
     blockTextElements: {
       script: true,
       style: true,
@@ -215,7 +215,9 @@ async function getScriptResources(html, context, development = false) {
       pre: false,
     },
   });
+}
 
+async function getScriptResources(root, context, development = false) {
   // intentionally support <script> tags from the <head> or <body>
   return await asyncMap(
     Array.from(root.querySelectorAll("script")).filter(
@@ -250,15 +252,8 @@ async function getScriptResources(html, context, development = false) {
 
 async function trackResourcesForRoute(html, compilation, route) {
   const { context } = compilation;
-  const root = parse(html, {
-    blockTextElements: {
-      script: true,
-      style: true,
-      noscript: false,
-      pre: false,
-    },
-  });
-  const scripts = await getScriptResources(html, context);
+  const root = parseResourceDocument(html);
+  const scripts = await getScriptResources(root, context);
   const styles = await asyncMap(
     Array.from(root.querySelectorAll("style")).filter(
       (style) => !/\$/.test(style.rawText) && !/<!-- Shady DOM styles for -->/.test(style.rawText),
@@ -439,6 +434,7 @@ export {
   requestAsObject,
   responseAsObject,
   resolveForRelativeUrl,
+  parseResourceDocument,
   getScriptResources,
   isPrerenderScript,
   trackResourcesForRoute,
