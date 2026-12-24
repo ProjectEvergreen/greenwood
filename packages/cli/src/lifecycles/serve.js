@@ -436,7 +436,7 @@ async function getHybridServer(compilation) {
             : undefined;
         let html;
 
-        if (matchingRoute.isolation || isolationMode) {
+        if (dynamicPage.isolation || isolationMode) {
           // "faux" new Request here, a better way?
           const request = await requestAsObject(new Request(url));
 
