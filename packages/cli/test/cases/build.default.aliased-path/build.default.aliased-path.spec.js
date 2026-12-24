@@ -11,6 +11,9 @@
  * User Workspace
  * settings.json
  * src/
+ *   sidebar.js
+ *   theme.css
+ *   data.json
  *   settings.json
  *   lib/
  *     message.js
@@ -24,6 +27,7 @@
  *   scripts/ -> ../scripts/
  *     entry.js
  *     message.js
+ *     theme.css
  *     data.json
  *   styles/ -> ../styles/
  *     main.css
@@ -86,16 +90,31 @@ describe("Build Greenwood With: ", function () {
     it("should reuse the linked stylesheet and preserve native CSS and JSON imports", async function () {
       const scripts = await Array.fromAsync(fs.glob("entry.*.js", { cwd: publicDir }));
       const styles = await Array.fromAsync(fs.glob("**/main.*.css", { cwd: publicDir }));
-      const data = await Array.fromAsync(fs.glob("data.*.json", { cwd: publicDir }));
       const code = await fs.readFile(new URL(scripts[0], publicDir), "utf-8");
 
       expect(styles).to.have.lengthOf(1);
-      expect(data).to.have.lengthOf(1);
       expect(code).to.include(`/${styles[0].replaceAll("\\", "/")}`);
       expect(code).to.match(/with\s*\{\s*type:\s*["']css["']/);
-      expect(code).to.include(`/${data[0]}`);
       expect(code).to.match(/with\s*\{\s*type:\s*["']json["']/);
     });
+
+    // The linked script and the sidebar import different files with the same names.
+    for (const [entry, css, message] of [
+      ["entry", "article{color:red}", "Hello from the aliased directory"],
+      ["sidebar", "aside{color:blue}", "Hello from the sidebar"],
+    ]) {
+      it(`should keep the correct theme.css and data.json imports for ${entry}.js`, async function () {
+        const scripts = await Array.fromAsync(fs.glob(`${entry}.*.js`, { cwd: publicDir }));
+        const code = await fs.readFile(new URL(scripts[0], publicDir), "utf-8");
+        const stylesheet = code.match(/\/(theme\.[\w-]+\.css)/)[1];
+        const json = code.match(/\/(data\.[\w-]+\.json)/)[1];
+        const styles = await fs.readFile(new URL(stylesheet, publicDir), "utf-8");
+        const data = JSON.parse(await fs.readFile(new URL(json, publicDir), "utf-8"));
+
+        expect(styles).to.equal(css);
+        expect(data.message).to.equal(message);
+      });
+    }
 
     it("should resolve ../ from the real script directory when the workspace has a different file", async function () {
       // Both directories have a settings.json. The linked script imports the one above scripts/.
