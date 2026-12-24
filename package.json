@@ -85,7 +85,6 @@
     "prettier": "^3.4.2",
     "puppeteer": "^25.11.0",
     "rimraf": "^5.0.10",
-    "typescript": "^6.0.3",
-    "wc-compiler": "~0.24.0"
+    "typescript": "^6.0.3"
   }
 }

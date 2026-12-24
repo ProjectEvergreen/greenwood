@@ -42,6 +42,7 @@
   },
   "devDependencies": {
     "@greenwood/cli": "workspace:*",
-    "@spectrum-web-components/styles": "^1.0.1"
+    "@spectrum-web-components/styles": "^1.0.1",
+    "wc-compiler": "~0.24.0"
   }
 }

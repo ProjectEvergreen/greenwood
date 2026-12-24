@@ -43,6 +43,7 @@
   },
   "devDependencies": {
     "@greenwood/cli": "workspace:*",
-    "miniflare": "5.20261001.0-alpha"
+    "miniflare": "5.20261001.0-alpha",
+    "wc-compiler": "~0.24.0"
   }
 }

@@ -44,6 +44,7 @@
   },
   "devDependencies": {
     "@greenwood/cli": "workspace:*",
-    "extract-zip": "^2.0.1"
+    "extract-zip": "^2.0.1",
+    "wc-compiler": "~0.24.0"
   }
 }

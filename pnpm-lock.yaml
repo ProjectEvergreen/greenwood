@@ -344,9 +344,6 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
-      wc-compiler:
-        specifier: ~0.24.0
-        version: 0.24.0
 
   packages/cli:
     dependencies:
@@ -501,6 +498,9 @@ importers:
       '@greenwood/cli':
         specifier: workspace:*
         version: link:../cli
+      wc-compiler:
+        specifier: ~0.24.0
+        version: 0.24.0
 
   packages/plugin-adapter-cloudflare:
     dependencies:
@@ -517,12 +517,18 @@ importers:
       miniflare:
         specifier: 5.20261001.0-alpha
         version: 5.20261001.0-alpha(@types/node@22.20.8)
+      wc-compiler:
+        specifier: ~0.24.0
+        version: 0.24.0
 
   packages/plugin-adapter-deno-deploy:
     devDependencies:
       '@greenwood/cli':
         specifier: workspace:*
         version: link:../cli
+      wc-compiler:
+        specifier: ~0.24.0
+        version: 0.24.0
 
   packages/plugin-adapter-netlify:
     dependencies:
@@ -539,12 +545,18 @@ importers:
       extract-zip:
         specifier: ^2.0.1
         version: 2.0.1(supports-color@9.4.0)
+      wc-compiler:
+        specifier: ~0.24.0
+        version: 0.24.0
 
   packages/plugin-adapter-vercel:
     devDependencies:
       '@greenwood/cli':
         specifier: workspace:*
         version: link:../cli
+      wc-compiler:
+        specifier: ~0.24.0
+        version: 0.24.0
 
   packages/plugin-babel:
     dependencies:
@@ -667,6 +679,9 @@ importers:
       '@spectrum-web-components/styles':
         specifier: ^1.0.1
         version: 1.12.6
+      wc-compiler:
+        specifier: ~0.24.0
+        version: 0.24.0
 
   packages/plugin-include-html:
     devDependencies:
