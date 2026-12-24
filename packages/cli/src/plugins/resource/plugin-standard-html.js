@@ -13,6 +13,14 @@ import { getMatchingPageByRoute } from "../../lib/graph-utils.js";
 import { Worker } from "node:worker_threads";
 import { parseHtml, createHtmlElement, setHtmlText } from "../../lib/html-utils.js";
 
+// inlined scripts resolve relative URLs against the page, but source maps are emitted at the output root
+function resolveSourceMapUrl(contents, basePath) {
+  return contents.replace(
+    /(\/\/# sourceMappingURL=)(?=[^\s/]+\.js\.map\s*$)/,
+    (match) => `${match}${basePath}/`,
+  );
+}
+
 class StandardHtmlResource {
   constructor(compilation) {
     this.compilation = compilation;
@@ -213,7 +221,10 @@ class StandardHtmlResource {
               createHtmlElement(
                 "script",
                 attributes,
-                optimizedFileContents.replace(/\.\//g, () => `${basePath}/`),
+                resolveSourceMapUrl(
+                  optimizedFileContents.replace(/\.\//g, () => `${basePath}/`),
+                  basePath,
+                ),
               ),
             );
           } else if (optimizationAttr === "static" || optimization === "static") {
@@ -243,7 +254,10 @@ class StandardHtmlResource {
 
             setHtmlText(
               tag,
-              script.replace(/\.\//g, () => `${basePath}/`),
+              resolveSourceMapUrl(
+                script.replace(/\.\//g, () => `${basePath}/`),
+                basePath,
+              ),
             );
           }
         } else if (type === "style") {

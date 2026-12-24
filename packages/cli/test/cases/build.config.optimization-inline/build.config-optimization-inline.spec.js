@@ -27,6 +27,7 @@
  *     theme.css
  */
 import { expect } from "chai";
+import fs from "node:fs/promises";
 import glob from "glob-promise";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -138,6 +139,34 @@ describe("Build Greenwood With: ", function () {
           "<head>costs $& $$ $1 $` and <output for='content'></output></head>",
         );
         expect(script).to.match(/^globalThis\.__HTML_PAYLOAD__=/);
+      });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/717
+      describe("Source maps for inlined scripts on a nested page", function () {
+        let mapUrls;
+
+        before(async function () {
+          const nested = await JSDOM.fromFile(
+            fileURLToPath(new URL("blog/index.html", this.context.publicDir)),
+          );
+
+          mapUrls = Array.from(nested.window.document.querySelectorAll("head script"))
+            .map((tag) => tag.textContent.match(/\/\/# sourceMappingURL=(\S+)\s*$/)?.[1])
+            .filter(Boolean)
+            .map((url) => new URL(url, "http://localhost/blog/").pathname);
+        });
+
+        it("should resolve each source map to a file that includes its source content", async function () {
+          expect(mapUrls.length).to.be.greaterThan(0);
+
+          for (const pathname of mapUrls) {
+            const map = JSON.parse(
+              await fs.readFile(new URL(`.${pathname}`, this.context.publicDir), "utf-8"),
+            );
+
+            expect(map.sourcesContent[0]).to.not.be.empty;
+          }
+        });
       });
 
       describe("<link> tags as <style> tags and file output", function () {
