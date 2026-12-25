@@ -141,6 +141,8 @@ describe("Build Greenwood With: ", function () {
           expect(link.getAttribute("data-gwd-opt")).to.equal(null);
           expect(link.getAttribute("foo")).to.equal("bar");
           expect(link.getAttribute("baz")).to.equal("bar");
+          // https://github.com/ProjectEvergreen/greenwood/issues/1947
+          expect(link.getAttribute("data-pattern")).to.equal("^\\d+$");
         });
       });
 

@@ -38,7 +38,7 @@
     "@greenwood/cli": "^0.35.0"
   },
   "dependencies": {
-    "node-html-parser": "^7.0.1"
+    "node-html-parser": "^9.0.23"
   },
   "devDependencies": {
     "@greenwood/cli": "workspace:*",

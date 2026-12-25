@@ -99,6 +99,15 @@ describe("Build Greenwood With: ", function () {
         );
       });
 
+      // https://github.com/ProjectEvergreen/greenwood/issues/1947
+      it("should keep backslashes in the other attributes of optimized <script> and <link> tags", function () {
+        const script = dom.window.document.querySelector('head script[src^="/header."]');
+        const link = dom.window.document.querySelector('head link[rel="stylesheet"][onerror]');
+
+        expect(script.getAttribute("data-pattern")).to.equal("^\\d{5}(-\\d{4})?$");
+        expect(link.getAttribute("onerror")).to.equal("console.warn('can\\'t load main.css')");
+      });
+
       it("should preserve comments and optimization attributes in literal page content", function () {
         expect(dom.window.document.body.innerHTML).to.contain("<!-- optimizer-comment -->");
         expect(
