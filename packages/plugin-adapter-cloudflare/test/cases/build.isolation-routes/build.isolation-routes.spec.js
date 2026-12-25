@@ -47,6 +47,7 @@ describe("Build Greenwood With: Cloudflare adapter and route-level isolation", f
   const functionsDir = new URL("./functions/", import.meta.url);
   let runner;
   let runtime;
+  let hostname;
 
   before(async function () {
     runner = new Runner();
@@ -82,7 +83,9 @@ describe("Build Greenwood With: Cloudflare adapter and route-level isolation", f
         },
       ],
     });
-    await runtime.ready;
+    // Bun's fetch does not use Miniflare's Undici dispatcher. Target the actual worker origin.
+    // https://github.com/ProjectEvergreen/greenwood/discussions/1980
+    hostname = (await runtime.ready).origin;
   });
 
   it("should apply custom compatibility settings to isolated SSR and API route packages", async function () {
@@ -99,28 +102,28 @@ describe("Build Greenwood With: Cloudflare adapter and route-level isolation", f
   });
 
   it("should pass path parameters to an isolated dynamic SSR route with a base path", async function () {
-    const response = await runtime.dispatchFetch("http://localhost/my-app/blog/greenwood/");
+    const response = await runtime.dispatchFetch(`${hostname}/my-app/blog/greenwood/`);
     expect(response.status).to.equal(200);
     expect(await response.text()).to.include("<h1>Blog: greenwood</h1>");
   });
 
   it("should reset state and pass path parameters for an isolated dynamic API route with a base path", async function () {
     for (let index = 0; index < 2; index++) {
-      const response = await runtime.dispatchFetch("http://localhost/my-app/api/product/42");
+      const response = await runtime.dispatchFetch(`${hostname}/my-app/api/product/42`);
       expect(response.status).to.equal(200);
       expect(await response.json()).to.deep.equal({ id: "42", requests: 1 });
     }
   });
 
   it("should render a shared SSR route alongside isolated routes", async function () {
-    const response = await runtime.dispatchFetch("http://localhost/my-app/users/");
+    const response = await runtime.dispatchFetch(`${hostname}/my-app/users/`);
     expect(response.status).to.equal(200);
     expect(await response.text()).to.include("<h1>Users</h1>");
   });
 
   it("should preserve module state across requests for a shared API route", async function () {
     for (const requests of [1, 2]) {
-      const response = await runtime.dispatchFetch("http://localhost/my-app/api/greeting");
+      const response = await runtime.dispatchFetch(`${hostname}/my-app/api/greeting`);
       expect(response.status).to.equal(200);
       expect(await response.json()).to.deep.equal({ message: "Hello World!", requests });
     }
