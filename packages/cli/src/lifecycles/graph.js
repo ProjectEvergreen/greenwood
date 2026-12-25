@@ -162,7 +162,10 @@ const generateGraph = async (compilation) => {
 
           // is there a better way to detect for isolation export without having to actually import() the module?
           const contents = await fs.readFile(filenameUrl, "utf8");
-          const isolation = contents.indexOf("export const isolation = true;") >= 0;
+          const isolation =
+            /^\s*export\s+(?:const|let|var)\s+isolation\s*(?::\s*boolean\s*)?=\s*true\b/m.test(
+              contents,
+            );
           const { segmentKey, dynamicRoute } = getDynamicSegmentsFromRoute({ route });
 
           /*
