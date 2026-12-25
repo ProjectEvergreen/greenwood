@@ -28,6 +28,7 @@
  *         endpoint.js
  *       fragment.js
  *       greeting.js
+ *       hello.js
  *       search.js
  *       submit-form-data.js
  *       submit-json.js
@@ -40,7 +41,8 @@
  *     users.js
  *   services/
  *     artists.js
- *     greeting.js
+ *     message.js
+ *     message.txt
  */
 import { expect } from "chai";
 import fs from "node:fs/promises";
@@ -83,13 +85,13 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have the expected number of generated zip files for each function", function () {
-        expect(zipFiles.length).to.be.equal(12);
+        expect(zipFiles.length).to.be.equal(13);
       });
 
       it("should output the expected number of serverless function API zip files", function () {
         expect(
           zipFiles.filter((file) => path.basename(file).startsWith("api-")).length,
-        ).to.be.equal(6);
+        ).to.be.equal(7);
       });
 
       it("should output the expected number of serverless function SSR page zip files", function () {
@@ -156,6 +158,25 @@ describe("Build Greenwood With: ", function () {
         });
 
         expect(!!exists).to.equal(false);
+      });
+    });
+
+    describe("Hello API Route adapter", function () {
+      // https://github.com/ProjectEvergreen/greenwood/issues/1975
+      it("should preserve relative asset paths when packaging an API route", async function () {
+        const zipFile = new URL("./api-hello.zip", netlifyFunctionsOutputUrl);
+        const functionDir = new URL("./api-hello/", netlifyFunctionsOutputUrl);
+
+        await extract(fileURLToPath(zipFile), { dir: fileURLToPath(functionDir) });
+
+        const { handler } = await import(new URL("./api-hello.js", functionDir));
+        const { statusCode, body } = await handler({
+          rawUrl: `${hostname}/api/hello`,
+          httpMethod: "GET",
+        });
+
+        expect(statusCode).to.be.equal(200);
+        expect(body).to.be.equal("Hello from the file!");
       });
     });
 
@@ -664,6 +685,7 @@ describe("Build Greenwood With: ", function () {
 /users/ /.netlify/functions/users 200
 /api/fragment /.netlify/functions/api-fragment 200
 /api/greeting /.netlify/functions/api-greeting 200
+/api/hello /.netlify/functions/api-hello 200
 /api/nested/endpoint /.netlify/functions/api-nested-endpoint 200
 /api/search /.netlify/functions/api-search 200
 /api/submit-form-data /.netlify/functions/api-submit-form-data 200

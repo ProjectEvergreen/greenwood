@@ -87,11 +87,7 @@ async function mergeContentIntoLayout(
       const hud = parseHtml(
         '<div style="position: absolute; width: auto; border: dotted 3px red; background-color: white; opacity: 0.75; padding: 1% 1% 0"><p>Malformed HTML detected, please check your closing tags or an <a href="https://www.google.com/search?q=html+formatter" target="_blank" rel="noreferrer">HTML formatter</a>.</p><details><pre></pre></details></div>',
       );
-      hud.querySelector("pre").textContent = invalidContents
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      hud.querySelector("pre").textContent = invalidContents;
       root.querySelector("body")?.prepend(...hud.childNodes);
       mergedContents = root.toString();
     }
@@ -157,18 +153,18 @@ async function mergeContentIntoLayout(
       "";
 
     const mergedMeta = [
-      ...((parentRoot && parentRoot?.querySelectorAll("head meta")) ?? []),
-      ...[...((childRoot && childRoot.querySelectorAll("head meta")) || [])],
+      ...((parentRoot && parentRoot?.querySelectorAll("head > meta")) ?? []),
+      ...[...((childRoot && childRoot.querySelectorAll("head > meta")) || [])],
     ];
 
     const mergedLinks = dedupeMergedResourceTags([
-      ...((parentRoot && parentRoot?.querySelectorAll("head link")) ?? []),
-      ...[...((childRoot && childRoot.querySelectorAll("head link")) || [])],
+      ...((parentRoot && parentRoot?.querySelectorAll("head > link")) ?? []),
+      ...[...((childRoot && childRoot.querySelectorAll("head > link")) || [])],
     ]);
 
     const mergedStyles = [
-      ...((parentRoot && parentRoot?.querySelectorAll("head style")) ?? []),
-      ...[...((childRoot && childRoot.querySelectorAll("head style")) || [])],
+      ...((parentRoot && parentRoot?.querySelectorAll("head > style")) ?? []),
+      ...[...((childRoot && childRoot.querySelectorAll("head > style")) || [])],
       ...(
         await asyncFilter(customImports, async (resource) => {
           const [href] = resource.split(" ");
@@ -208,9 +204,14 @@ async function mergeContentIntoLayout(
       }),
     ];
 
+    const mergedNoscripts = [
+      ...((parentRoot && parentRoot?.querySelectorAll("head > noscript")) || []),
+      ...[...((childRoot && childRoot.querySelectorAll("head > noscript")) || [])],
+    ];
+
     const mergedScripts = dedupeMergedResourceTags([
-      ...((parentRoot && parentRoot?.querySelectorAll("head script")) || []),
-      ...[...((childRoot && childRoot.querySelectorAll("head script")) || [])],
+      ...((parentRoot && parentRoot?.querySelectorAll("head > script")) || []),
+      ...[...((childRoot && childRoot.querySelectorAll("head > script")) || [])],
       ...(
         await asyncFilter(customImports, async (resource) => {
           const [src] = resource.split(" ");
@@ -283,7 +284,13 @@ async function mergeContentIntoLayout(
 
     head.appendChild(createHtmlElement("title", {}, title));
 
-    for (const node of [...mergedMeta, ...mergedLinks, ...mergedStyles, ...mergedScripts]) {
+    for (const node of [
+      ...mergedMeta,
+      ...mergedLinks,
+      ...mergedStyles,
+      ...mergedNoscripts,
+      ...mergedScripts,
+    ]) {
       head.appendChild(node);
     }
 
@@ -304,7 +311,7 @@ async function mergeContentIntoLayout(
 async function getPageLayout(pageContents, compilation, matchingRoute, params = undefined) {
   const { context } = compilation;
   const { layoutsDir } = context;
-  const { layout, pageHref } = matchingRoute;
+  const { layout, pageHref, route } = matchingRoute;
   const customPluginDefaultPageLayouts = await getCustomPageLayoutsFromPlugins(compilation, "page");
   const customPluginPageLayouts = await getCustomPageLayoutsFromPlugins(compilation, layout);
   const hasCustomStaticLayout = await checkResourceExists(new URL(`./${layout}.html`, layoutsDir));
@@ -315,6 +322,19 @@ async function getPageLayout(pageContents, compilation, matchingRoute, params = 
   const hasPageLayout = await checkResourceExists(new URL("./page.html", layoutsDir));
 
   let layoutContents;
+
+  if (
+    layout &&
+    layout !== "page" &&
+    customPluginPageLayouts.length === 0 &&
+    !hasCustomStaticLayout &&
+    !hasCustomDynamicLayout &&
+    !hasCustomDynamicTypeScriptLayout
+  ) {
+    console.warn(
+      `Layout warning: layout "${layout}" for route ${route} could not be found and will be ignored.`,
+    );
+  }
 
   if (layout && (customPluginPageLayouts.length > 0 || hasCustomStaticLayout)) {
     // has a custom layout from markdown frontmatter or context plugin

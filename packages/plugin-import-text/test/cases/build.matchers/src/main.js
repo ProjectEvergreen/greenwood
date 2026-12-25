@@ -1,3 +1,3 @@
-import css from "@evergreen-wc/eve-container/src/eve-container.css";
+import css from "@spectrum-web-components/styles/src/spectrum-base.css";
 
 console.log({ css });

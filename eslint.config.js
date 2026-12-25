@@ -27,6 +27,10 @@ export default [
     ],
   },
   {
+    settings: {
+      // Resolve re-exports from each package's real location in pnpm's virtual store.
+      "import/resolver": { node: { preserveSymlinks: false } },
+    },
     languageOptions: {
       parser: babelParser,
       parserOptions: {

@@ -21,6 +21,7 @@
  *   foo/
  *     bar.baz
  *   images/
+ *     link.png
  *     webcomponents.jpg
  *   pages/
  *     index.html
@@ -37,6 +38,7 @@ import fs from "node:fs";
 import glob from "glob-promise";
 import { JSDOM } from "jsdom";
 import path from "node:path";
+import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import {
   getDependencyFiles,
   getOutputTeardownFiles,
@@ -67,17 +69,19 @@ describe("Build Greenwood With: ", function () {
       // if this gets fixed, we can remove the need for this setup
       // https://github.com/vercel/geist-font/issues/150
       const geistPackageJson = await getDependencyFiles(
-        new URL("../../../../../node_modules/geist/package.json", import.meta.url),
+        new URL("../../../node_modules/geist/package.json", import.meta.url),
         new URL("node_modules/geist/", outputUrl),
       );
       const geistFonts = await getDependencyFiles(
-        new URL("../../../../../node_modules/geist/dist/fonts/geist-sans/*", import.meta.url),
+        new URL("../../../node_modules/geist/dist/fonts/geist-sans/*", import.meta.url),
         new URL("node_modules/geist/dist/fonts/geist-sans/", outputUrl),
       );
 
       await runner.setup(outputUrl, { setupFiles: [...geistPackageJson, ...geistFonts] });
       await runner.runCommand(cliUrl, { args: "build" });
     });
+
+    runSmokeTest(["public"], LABEL);
 
     describe("Output for JavaScript / CSS tags and files", function () {
       let dom;
@@ -93,6 +97,15 @@ describe("Build Greenwood With: ", function () {
         expect(dom.window.document.querySelector("#resource-example").textContent).to.equal(
           "  /components/header.js\n /styles/main-$&.css ",
         );
+      });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1947
+      it("should keep backslashes in the other attributes of optimized <script> and <link> tags", function () {
+        const script = dom.window.document.querySelector('head script[src^="/header."]');
+        const link = dom.window.document.querySelector('head link[rel="stylesheet"][onerror]');
+
+        expect(script.getAttribute("data-pattern")).to.equal("^\\d{5}(-\\d{4})?$");
+        expect(link.getAttribute("onerror")).to.equal("console.warn('can\\'t load main.css')");
       });
 
       it("should preserve comments and optimization attributes in literal page content", function () {
@@ -163,6 +176,7 @@ describe("Build Greenwood With: ", function () {
         });
 
         // test custom CSS bundling
+        // https://github.com/ProjectEvergreen/greenwood/issues/1885
         it("should have the expect preload CSS content in the file", async function () {
           const cssFiles = await glob.promise(
             fileURLToPath(new URL("styles/*.css", this.context.publicDir)),
@@ -258,10 +272,17 @@ describe("Build Greenwood With: ", function () {
         describe("inline scratch dir workspace reference", () => {
           const imagePath = `images/link.*.png`;
 
-          it("should have the expected background image from the user's workspace the output directory", async function () {
-            expect(
-              await glob.promise(path.join(fileURLToPath(this.context.publicDir), imagePath)),
-            ).to.have.lengthOf(1);
+          // https://github.com/ProjectEvergreen/greenwood/issues/1891
+          it("should minify the $= selector and reference the bundled image in the inline style", async function () {
+            const images = await glob.promise(
+              path.join(fileURLToPath(this.context.publicDir), imagePath),
+            );
+            const style = dom.window.document.querySelector("head style");
+
+            expect(images).to.have.lengthOf(1);
+            expect(style.textContent).to.contain(
+              `a[href$='.pdf']{background-image:url('/images/${path.basename(images[0])}')}`,
+            );
           });
 
           it("should have the expected background-image url file bundle path in the referenced <style> tag in index.html", async function () {

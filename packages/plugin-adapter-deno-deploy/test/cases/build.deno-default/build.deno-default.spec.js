@@ -29,7 +29,7 @@
  *       nested/
  *         endpoint.ts
  *       product/
- *         [id].ts
+ *         [product-id].ts
  *     artists.ts
  *     blog/
  *       first-post.ts
@@ -40,6 +40,8 @@
  *     post.ts
  *     stories/
  *       [slug].ts
+ *       featured.html
+ *       sale.ts # static export
  *     topics/
  *       [topic].ts # getStaticPaths
  *     users.ts # prerendered SSR (remains dynamic)
@@ -59,6 +61,25 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
   const serverUrl = new URL("./.deno-deploy/server.js", import.meta.url);
   let runner;
   let requestHandler;
+
+  async function request(pathname) {
+    const deno = globalThis.Deno;
+    const previousDirectory = deno.cwd();
+
+    deno.chdir(fileURLToPath(outputUrl));
+
+    try {
+      const response = await requestHandler(new Request(`http://localhost${pathname}`));
+
+      return {
+        status: response.status,
+        headers: response.headers,
+        body: await response.text(),
+      };
+    } finally {
+      deno.chdir(previousDirectory);
+    }
+  }
 
   before(async function () {
     this.context = { publicDir: new URL("public/", outputUrl) };
@@ -94,11 +115,11 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
     expect(server).not.to.include("event-title.route.js");
     expect(server).not.to.include("topics--topic-.route.js");
     expect(server).to.include('from "../public/api/greeting.js"');
-    expect(server).to.include('from "../public/api/product--id-.js"');
+    expect(server).to.include('from "../public/api/product--product-id-.js"');
     expect(server).to.include('from "../public/api/nested-endpoint.js"');
     expect(server).to.include('pathname: "/my-app/users/"');
     expect(server).to.include('pathname: "/my-app/api/greeting"');
-    expect(server).to.include('pathname: "/my-app/api/product/:id"');
+    expect(server).to.include('pathname: "/my-app/api/product/:param"');
     expect(server).to.include('pathname: "/my-app/api/nested/endpoint"');
     expect(server).to.include('urlRoot: "my-app"');
     expect(server).to.include("jsr:@std/http@1.1.3/file-server");
@@ -110,7 +131,7 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
       "post.route.js",
       "stories--slug-.route.js",
       "api/greeting.js",
-      "api/product--id-.js",
+      "api/product--product-id-.js",
       "api/nested-endpoint.js",
     ]) {
       await fs.access(new URL(`./public/${file}`, import.meta.url));
@@ -184,7 +205,8 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
     expect(await response.json()).to.deep.equal({ message: "Hello" });
   });
 
-  it("passes parameters to a dynamic API route with a custom base path", async function () {
+  // https://github.com/ProjectEvergreen/greenwood/issues/1955
+  it("passes parameters to a dynamic API route with a hyphenated segment name and a custom base path", async function () {
     const response = await requestHandler(new Request("http://localhost/my-app/api/product/42"));
 
     expect(response.status).to.equal(200);
@@ -201,52 +223,47 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
   });
 
   it("serves built static HTML for an unmatched page route", async function () {
-    const deno = globalThis.Deno;
-    const previousDirectory = deno.cwd();
+    const { status, headers, body } = await request("/my-app/");
 
-    deno.chdir(fileURLToPath(outputUrl));
-
-    try {
-      const response = await requestHandler(new Request("http://localhost/my-app/"));
-
-      expect(response.status).to.equal(200);
-      expect(response.headers.get("content-type")).to.include("text/html");
-      expect(await response.text()).to.include("<h1>Home</h1>");
-    } finally {
-      deno.chdir(previousDirectory);
-    }
+    expect(status).to.equal(200);
+    expect(headers.get("content-type")).to.include("text/html");
+    expect(body).to.include("<h1>Home</h1>");
   });
 
   it("serves a static export page from static output", async function () {
-    const deno = globalThis.Deno;
-    const previousDirectory = deno.cwd();
+    const { status, body } = await request("/my-app/event/title/");
 
-    deno.chdir(fileURLToPath(outputUrl));
-
-    try {
-      const event = await requestHandler(new Request("http://localhost/my-app/event/title/"));
-
-      expect(event.status).to.equal(200);
-      expect(await event.text()).to.include("<h1>Static event</h1>");
-    } finally {
-      deno.chdir(previousDirectory);
-    }
+    expect(status).to.equal(200);
+    expect(body).to.include("<h1>Static event</h1>");
   });
 
   it("serves a getStaticPaths page from static output", async function () {
-    const deno = globalThis.Deno;
-    const previousDirectory = deno.cwd();
+    const { status, body } = await request("/my-app/topics/greenwood/");
 
-    deno.chdir(fileURLToPath(outputUrl));
+    expect(status).to.equal(200);
+    expect(body).to.include("<h1>Static topic</h1>");
+  });
 
-    try {
-      const topic = await requestHandler(new Request("http://localhost/my-app/topics/greenwood/"));
+  // https://github.com/ProjectEvergreen/greenwood/issues/1906
+  it("only lists static routes matched by a dynamic route in the server entrypoint", async function () {
+    const server = await fs.readFile(serverUrl, "utf8");
+    const staticRoutes = JSON.parse(server.match(/const staticRoutes = new Set\((.*)\);/)[1]);
 
-      expect(topic.status).to.equal(200);
-      expect(await topic.text()).to.include("<h1>Static topic</h1>");
-    } finally {
-      deno.chdir(previousDirectory);
-    }
+    expect(staticRoutes).to.have.members(["/my-app/stories/featured/", "/my-app/stories/sale/"]);
+  });
+
+  it("serves a static HTML page next to a dynamic SSR route", async function () {
+    const { status, body } = await request("/my-app/stories/featured/");
+
+    expect(status).to.equal(200);
+    expect(body).to.include("<h1>Featured story</h1>");
+  });
+
+  it("serves a statically exported page next to a dynamic SSR route", async function () {
+    const { status, body } = await request("/my-app/stories/sale/");
+
+    expect(status).to.equal(200);
+    expect(body).to.include("<h1>Static sale story</h1>");
   });
 
   after(async function () {

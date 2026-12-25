@@ -15,7 +15,12 @@
  *     proxy: {
  *       '/posts': 'https://jsonplaceholder.typicode.com'
  *     }
- *   }
+ *   },
+ *   plugins: [{
+ *     type: 'source',
+ *     name: 'source-plugin-artists',
+ *     provider: () => ... // returns a page for /artists/one/
+ *   }]
  * }
  *
  * User Workspace
@@ -28,6 +33,7 @@
  *     api/
  *       greeting.js
  *     index.html
+ *     posts-archive.html
  *     users.js
  *   styles/
  *     main.css
@@ -218,6 +224,32 @@ describe("Develop Greenwood With: ", function () {
       });
     });
 
+    // https://github.com/ProjectEvergreen/greenwood/issues/1945
+    describe("Develop command with a source plugin page", function () {
+      let response = {};
+      let dom;
+
+      before(async function () {
+        response = await fetch(`${hostname}${basePath}/artists/one/`, {
+          headers: {
+            accept: "text/html",
+          },
+        });
+        dom = new JSDOM(await response.clone().text());
+      });
+
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
+      it("should have the expected heading tag in the DOM", function () {
+        const headings = dom.window.document.querySelectorAll("body h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("Artist One");
+      });
+    });
+
     // proxies to https://jsonplaceholder.typicode.com/posts via greenwood.config.js
     describe("Develop command with dev proxy", function () {
       let response = {};
@@ -240,6 +272,48 @@ describe("Develop Greenwood With: ", function () {
 
       it("should return the correct response body", function (done) {
         expect(data).to.have.lengthOf(1);
+        done();
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1951
+    describe("Develop command with a dev proxy path outside of the basePath", function () {
+      let response = {};
+
+      before(async function () {
+        response = await fetch(`${hostname}/posts?id=7`);
+      });
+
+      it("should not proxy the request", function (done) {
+        expect(response.status).to.equal(404);
+        done();
+      });
+    });
+
+    describe("Develop command with a local page whose route starts with a dev proxy path", function () {
+      let response = {};
+      let dom;
+
+      before(async function () {
+        response = await fetch(`${hostname}${basePath}/posts-archive/`);
+        dom = new JSDOM(await response.clone().text());
+      });
+
+      it("should return a 200 status", function (done) {
+        expect(response.status).to.equal(200);
+        done();
+      });
+
+      it("should return the correct content type", function (done) {
+        expect(response.headers.get("content-type")).to.contain("text/html");
+        done();
+      });
+
+      it("should serve the local page", function (done) {
+        const headings = dom.window.document.querySelectorAll("body h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("Local posts archive page");
         done();
       });
     });

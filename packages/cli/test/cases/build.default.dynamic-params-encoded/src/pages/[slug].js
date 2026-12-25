@@ -1,5 +1,5 @@
 export async function getStaticPaths() {
-  return [{ params: { slug: "café" } }, { params: { slug: "100%" } }];
+  return ["café", "100%", "plain", "c#"].map((slug) => ({ params: { slug } }));
 }
 
 export async function getBody(compilation, page, request, params) {

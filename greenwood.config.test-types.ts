@@ -1,6 +1,10 @@
+// The root package.json lists these @greenwood packages as devDependencies so pnpm
+// can resolve their public imports here. If this test moves or is removed during
+// the TypeScript migration, review those entries and remove any unused ones.
 import { type Config, type ExternalSourcePage, run } from "@greenwood/cli";
 import { greenwoodPluginAdapterCloudflare } from "@greenwood/plugin-adapter-cloudflare";
 import { greenwoodPluginAdapterAws } from "@greenwood/plugin-adapter-aws";
+import { greenwoodPluginAdapterDenoDeploy } from "@greenwood/plugin-adapter-deno-deploy";
 import { greenwoodPluginAdapterVercel } from "@greenwood/plugin-adapter-vercel";
 import { greenwoodPluginAdapterNetlify } from "@greenwood/plugin-adapter-netlify";
 import { greenwoodPluginBabel } from "@greenwood/plugin-babel";
@@ -51,6 +55,7 @@ const config: Config = {
   plugins: [
     greenwoodPluginAdapterAws(),
     greenwoodPluginAdapterCloudflare(),
+    greenwoodPluginAdapterDenoDeploy({ serveStatic: false }),
     greenwoodPluginAdapterNetlify(),
     greenwoodPluginAdapterVercel({ runtime: "nodejs24.x" }),
     greenwoodPluginBabel(),

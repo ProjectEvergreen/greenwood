@@ -1,1 +1,1 @@
-yarn commit:edit
+pnpm run commit:edit "$1"

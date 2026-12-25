@@ -1,10 +1,15 @@
+// URLPattern group names have to be identifiers, params map the group back to the original key
+function getSegmentGroupName(key) {
+  return /^[A-Za-z_]\w*$/.test(key) ? key : "param";
+}
+
 // get the dynamic segments from a dynamic route, e.g. pages/blog/[slug].js
 function getDynamicSegmentsFromRoute({ route }) {
-  const dynamicRoute = route.replace("[", ":").replace("]", "");
   // derive the key from the bracket in the route itself; stripping the extension substring
   // mangles params whose name contains it (e.g. [json].js -> "onjs", [posts].ts)
   // https://github.com/ProjectEvergreen/greenwood/issues/1719
   const segmentKey = route.match(/\[([^\]]+)\]/)?.[1] ?? "";
+  const dynamicRoute = route.replace(`[${segmentKey}]`, `:${getSegmentGroupName(segmentKey)}`);
 
   return { segmentKey, dynamicRoute };
 }
@@ -36,17 +41,20 @@ function getMatchingDynamicSsrRoute(compilation, route) {
       return false;
     }
 
+    if (!node.staticPaths) {
+      return true;
+    }
+
     // for getStaticPaths routes, only match values enumerated at build time so unknown
     // values 404 in develop and serve alike
-    return (
-      !node.staticPaths ||
-      node.staticPaths.some((staticPath) => {
-        const staticRoute = getStaticRouteFromDynamicRoute(staticPath, node.segment, node.route);
+    const value = getParamsFromSegment(compilation, node.segment, route)?.[node.segment.key];
 
-        // compare the raw and encoded forms since URL percent-encodes the pathname
-        return staticRoute === route || encodeURI(staticRoute) === route;
-      })
-    );
+    return node.staticPaths.some((staticPath) => {
+      const staticRoute = getStaticRouteFromDynamicRoute(staticPath, node.segment, node.route);
+
+      // compare decoded values since a pathname can percent-encode the same value in several ways
+      return staticRoute === route || String(staticPath.params[node.segment.key]) === value;
+    });
   });
 }
 
@@ -63,8 +71,12 @@ function getParamsFromSegment(compilation, segment, route) {
   // URLPattern groups are percent-encoded, so decode them (mirroring graph.js) so params
   // round-trip losslessly to getBody / getStaticParams for non-ASCII / space slugs
   // https://github.com/ProjectEvergreen/greenwood/issues/1713
+  const group = getSegmentGroupName(segment.key);
+
   return Object.fromEntries(
-    Object.entries(groups).map(([key, value]) => {
+    Object.entries(groups).map(([name, value]) => {
+      const key = name === group ? segment.key : name;
+
       try {
         return [key, value === undefined ? value : decodeURIComponent(value)];
       } catch {
@@ -76,7 +88,12 @@ function getParamsFromSegment(compilation, segment, route) {
 
 // get the full route for a static path
 function getStaticRouteFromDynamicRoute(dynamicStaticPath, segment, route) {
-  return `${route.replace(`[${segment.key}]`, () => dynamicStaticPath.params[segment.key])}`;
+  // encode characters that would otherwise end or split the URL pathname
+  return `${route.replace(`[${segment.key}]`, () =>
+    String(dynamicStaticPath.params[segment.key]).replace(/[#?\\]/g, (char) =>
+      encodeURIComponent(char),
+    ),
+  )}`;
 }
 
 // decodeURIComponent throws URIError on a "%" that does not start a valid escape
@@ -107,6 +124,7 @@ export {
   getMatchingDynamicApiRoute,
   getParamsFromSegment,
   getMatchingDynamicSsrRoute,
+  getSegmentGroupName,
   getStaticRouteFromDynamicRoute,
   safeDecodeURIComponent,
   getOutputHrefForStaticPath,

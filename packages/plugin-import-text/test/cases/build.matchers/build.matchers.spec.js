@@ -15,7 +15,7 @@
  *   plugins: [{
  *     greenwoodPluginImportText({
  *      matches: [
- *        'eve-container.css'
+ *        'spectrum-base.css'
  *      ]
  *    })
  *   }]
@@ -67,10 +67,10 @@ describe("Build Greenwood With: ", function () {
         expect(scripts.length).to.be.equal(1);
       });
 
-      it("should have the expected output from importing styles.css in main.js", function () {
+      it("should bundle spectrum-base.css as a string in main.js", function () {
         const contents = fs.readFileSync(scripts[0], "utf-8");
 
-        expect(contents).to.contain('console.log({css:"@custom-media --screen-xs');
+        expect(contents).to.match(/console\.log\(\{css:["'].*--spectrum-body-m-text-color/);
       });
     });
   });
