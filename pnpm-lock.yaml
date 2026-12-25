@@ -363,8 +363,8 @@ importers:
         specifier: ^8.3.4
         version: 8.3.5
       amaro:
-        specifier: ^1.3.0
-        version: 1.3.0
+        specifier: ^2.0.1
+        version: 2.0.1
       css-tree:
         specifier: ^3.0.0
         version: 3.2.1
@@ -4342,8 +4342,8 @@ packages:
     resolution: {integrity: sha512-psMkc5s3qpr+QMfires9bC4azRYciPWql1wqZKMsYRh1731qefQDH2X4+O19xSBX6u0Ra/8Y5diG6y/fEmqKsw==}
     engines: {node: '>=14.18.0'}
 
-  amaro@1.3.0:
-    resolution: {integrity: sha512-AuQra8VNxiToMaXpQWLEeDZZqo13unyNvKq81VhdtIh0cO9ZE+fElw+rpwrdVwjzomaqB40bin8ycHmoLlhvoQ==}
+  amaro@2.0.1:
+    resolution: {integrity: sha512-S9M5pDRGgw4RZ23Rcbt7Sy7Q6agtoP1sQZ6X//kkupk5GcAN4Ajm3bAvWtwAqKVMxkUo7TepVuRntbPGVXL6YA==}
     engines: {node: '>=22'}
 
   ansi-align@3.0.1:
@@ -15629,7 +15629,7 @@ snapshots:
       semver: 7.5.4
       write-file-atomic: 4.0.2
 
-  amaro@1.3.0: {}
+  amaro@2.0.1: {}
 
   ansi-align@3.0.1:
     dependencies:
