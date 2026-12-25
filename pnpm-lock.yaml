@@ -387,7 +387,7 @@ importers:
         specifier: ^9.0.23
         version: 9.0.23
       rollup:
-        specifier: ^5.0.2
+        specifier: ^5.2.1
         version: 5.2.1
       wc-compiler:
         specifier: ~0.24.0
@@ -406,8 +406,8 @@ importers:
         specifier: ^0.3.13
         version: 0.3.13
       '@rollup/wasm-node':
-        specifier: 5.0.2
-        version: 5.0.2
+        specifier: 5.2.1
+        version: 5.2.1
       '@shoelace-style/shoelace':
         specifier: ^2.18.0
         version: 2.20.1(@floating-ui/utils@0.2.13)(@types/react@19.3.4)
@@ -3738,8 +3738,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@rollup/wasm-node@5.0.2':
-    resolution: {integrity: sha512-8C8Z8ZoRwX2BIOi7prB1J8wxMZ5btz8wHao9d2lNyAqyFwKT7CKjJN0YPtI3GAofGGCM1Fq4gwUhq33FRI92gA==}
+  '@rollup/wasm-node@5.2.1':
+    resolution: {integrity: sha512-YrC3MViHABrPYJbPvOtc4xKNyUJNkVHr9Ty+bSPBRzL3/gwoMJPdiRynH29bzauIjmkyyNzZI8hvF34UYEYy0Q==}
     engines: {node: '>=22.22.0', npm: '>=10.9.3'}
     hasBin: true
 
@@ -14833,7 +14833,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@5.2.1':
     optional: true
 
-  '@rollup/wasm-node@5.0.2':
+  '@rollup/wasm-node@5.2.1':
     optionalDependencies:
       '@napi-rs/lzma-linux-x64-gnu': 1.5.3
 

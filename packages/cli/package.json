@@ -70,7 +70,7 @@
     "koa-body": "^6.0.1",
     "livereload": "^0.9.1",
     "node-html-parser": "^9.0.23",
-    "rollup": "^5.0.2",
+    "rollup": "^5.2.1",
     "wc-compiler": "~0.24.0"
   },
   "devDependencies": {
@@ -78,7 +78,7 @@
     "@aws-sdk/client-cloudfront": "^3.726.0",
     "@beforesemicolon/markup": "^1.14.1",
     "@jridgewell/gen-mapping": "^0.3.13",
-    "@rollup/wasm-node": "5.0.2",
+    "@rollup/wasm-node": "5.2.1",
     "@shoelace-style/shoelace": "^2.18.0",
     "@spectrum-css/card": "^9.3.0",
     "@spectrum-web-components/action-menu": "^1.0.1",
