@@ -141,7 +141,7 @@ describe("Build Greenwood With: ", function () {
         expect(script).to.match(/^globalThis\.__HTML_PAYLOAD__=/);
       });
 
-      // https://github.com/ProjectEvergreen/greenwood/issues/717
+      // https://github.com/ProjectEvergreen/greenwood/issues/714
       describe("Source maps for inlined scripts on a nested page", function () {
         let nested;
 
