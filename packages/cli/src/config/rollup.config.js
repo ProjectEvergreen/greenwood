@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   checkResourceExists,
   fileUrlToModulePath,
@@ -595,7 +595,7 @@ function greenwoodSyncImportAttributes(compilation) {
             // Rollup's reference tells us which output filename belongs to this import.
             const ref = this.emitFile({
               type: "asset",
-              name: path.basename(url.pathname),
+              name: path.basename(fileURLToPath(url)),
               source,
             });
 
