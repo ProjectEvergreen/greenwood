@@ -6,6 +6,7 @@
  * Should generate a Greenwood build that preloads all <script> and <link> tags
  * Should inline CSS reached through relative paths, export maps, and #/ import aliases.
  * Should keep the layer, supports, and media conditions of CSS @import rules.
+ * Should keep remote CSS @import rules ahead of all other bundled CSS rules.
  * Should bundle JavaScript modules referenced through #/ import aliases.
  *
  * User Command

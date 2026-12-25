@@ -16,20 +16,56 @@ import { resolve } from "../../lib/vendor/import-meta-resolve.js";
 import { isLocalLink, fileUrlToResolvedPrefixPath } from "../../lib/resource-utils.js";
 import { derivePackageRoot } from "../../lib/walker-package-ranger.js";
 
+// remote imports as printed by bundleCss
+const REMOTE_IMPORT_REGEX = /@import url\('([^']*)'\)([^;]*);/g;
+// only @charset, @layer statements and other imports can come before an @import
+const IMPORT_PREAMBLE_REGEX = /^(?:@(?:charset|layer|import) (?:'[^']*'|[^'{;])*;)*/;
+
+function hoistRemoteImports(css) {
+  const [preamble] = css.match(IMPORT_PREAMBLE_REGEX);
+  let imports = "";
+  const rules = css.slice(preamble.length).replace(REMOTE_IMPORT_REGEX, (rule) => {
+    imports += rule;
+    return "";
+  });
+
+  return `${preamble}${imports}${rules}`;
+}
+
+function generateImportConditions(conditions) {
+  return conditions.map((condition) => ` ${generate(condition)}`).join("");
+}
+
 function wrapImportConditions(css, conditions) {
-  return conditions.reduceRight((wrapped, condition) => {
+  if (conditions.length === 0) {
+    return css;
+  }
+
+  let imports = "";
+  const rules = css.replace(REMOTE_IMPORT_REGEX, (rule, url, ownConditions) => {
+    // an @import only takes one set of conditions, so a rule that already has its own is nested
+    const href = ownConditions
+      ? `data:text/css,${encodeURIComponent(rule).replaceAll("'", "%27")}`
+      : url;
+
+    imports += `@import url('${href}')${generateImportConditions(conditions)};`;
+    return "";
+  });
+  const wrappedRules = conditions.reduceRight((wrapped, condition) => {
     const prelude = generate(condition);
 
     if (condition.type === "MediaQueryList") {
       return `@media ${prelude}{${wrapped}}`;
-    } else if (condition.name === "supports") {
+    } else if (condition.name?.toLowerCase() === "supports") {
       return `@supports ${prelude.slice("supports".length)}{${wrapped}}`;
     } else if (condition.type === "Function") {
       return `@layer ${prelude.slice("layer(".length, -1)}{${wrapped}}`;
     } else {
       return `@layer{${wrapped}}`;
     }
-  }, css);
+  }, rules);
+
+  return `${imports}${wrappedRules}`;
 }
 
 function bundleCss(body, sourceUrl, compilation, workingUrl) {
@@ -85,7 +121,7 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
             console.warn(`Unable to resolve ${value} from file => ${sourceUrl}`);
           }
         } else {
-          optimizedCss += `@import url('${value}')${conditions.map((condition) => ` ${generate(condition)}`).join("")};`;
+          optimizedCss += `@import url('${value}')${generateImportConditions(conditions)};`;
         }
 
         return walk.skip;
@@ -422,7 +458,7 @@ class StandardCssResource {
   async intercept(url, request, response) {
     let body =
       this.compilation.config.optimization !== "none"
-        ? bundleCss(await response.text(), url, this.compilation)
+        ? hoistRemoteImports(bundleCss(await response.text(), url, this.compilation))
         : await response.text();
     let headers = new Headers();
 
