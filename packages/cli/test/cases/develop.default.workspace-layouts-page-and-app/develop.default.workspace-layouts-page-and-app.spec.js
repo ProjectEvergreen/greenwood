@@ -21,6 +21,7 @@
  *     app.html
  *     page.html
  *   pages/
+ *     about.html
  *     index.html
  *   scripts/
  *     app-layout.js
@@ -85,6 +86,28 @@ describe("Develop Greenwood With: ", function () {
 
         expect(headings.length).to.equal(1);
         expect(headings[0].textContent).to.equal("Default home page");
+      });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1963
+      it("should keep the page's <body> attributes", function () {
+        const body = dom.window.document.querySelector("body");
+
+        expect(body.getAttribute("class")).to.equal("home-page");
+        expect(body.getAttribute("id")).to.equal("top");
+        expect(body.hasAttribute("data-turbo")).to.equal(false);
+      });
+
+      it("should use the app layout's <body> attributes for a page without any", async function () {
+        const aboutResponse = await fetch(`${hostname}/about/`, {
+          headers: {
+            accept: "text/html",
+          },
+        });
+        const body = new JSDOM(await aboutResponse.text()).window.document.querySelector("body");
+
+        expect(body.getAttribute("class")).to.equal("theme-dark");
+        expect(body.getAttribute("data-turbo")).to.equal("false");
+        expect(body.querySelector("h1").textContent).to.equal("About page");
       });
 
       it("should generate a native import map for a project with only local aliases", async function () {
