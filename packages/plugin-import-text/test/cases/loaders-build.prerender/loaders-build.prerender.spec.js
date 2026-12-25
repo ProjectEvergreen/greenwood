@@ -75,7 +75,7 @@ describe("Build Greenwood With: ", function () {
 
         expect(styles.length).to.equal(1);
         expect(styles[0].textContent).to.contain(
-          ".footer{width:90%;margin:0 auto;padding:0;text-align:center;}",
+          ".footer{text-align:center;width:90%;margin:0 auto;padding:0}",
         );
       });
     });

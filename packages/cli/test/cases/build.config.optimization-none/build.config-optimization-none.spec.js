@@ -15,6 +15,8 @@
  *
  * Custom Workspace
  * src/
+ *   assets/
+ *     print.css
  *   components/
  *     header.js
  *   pages/
@@ -116,12 +118,11 @@ describe("Build Greenwood With: ", function () {
           expect(cssFiles).to.have.lengthOf(1);
         });
 
-        it("should output the contents of the one CSS file", function () {
+        it("should preserve the original stylesheet including its imports", function () {
           const css = fs.readFileSync(cssFiles[0], "utf-8");
+          const source = fs.readFileSync(new URL("src/styles/theme.css", outputUrl), "utf-8");
 
-          expect(css).to.contain(
-            '{\n  margin: 0;\n  padding: 0;\n  font-family: "Comic Sans", sans-serif;\n}',
-          );
+          expect(css).to.equal(source);
         });
 
         it("should have the expected preload <link> tag in the <head>", function () {

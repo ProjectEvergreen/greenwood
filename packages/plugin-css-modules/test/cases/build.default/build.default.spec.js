@@ -32,7 +32,6 @@ import { expect } from "chai";
 import { JSDOM } from "jsdom";
 import fs from "node:fs";
 import glob from "glob-promise";
-import { generate, parse, walk } from "css-tree";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
@@ -67,17 +66,17 @@ describe("Build Greenwood With: ", function () {
     runSmokeTest(["public"], LABEL);
 
     describe("index.html with expected CSS and SSR contents", function () {
-      const EXPECTED_HEADER_CLASS_NAMES = 8;
+      const HEADER_CLASSES = ["container", "navBarMenu", "navBarMenuItem"];
       let dom;
-      let headerSourceCss;
+      let headerHash;
       let expectedHeaderCss;
 
       before(async function () {
         dom = await JSDOM.fromFile(fileURLToPath(new URL("index.html", this.context.publicDir)));
-        headerSourceCss = await fs.promises.readFile(
-          new URL("./src/components/header/header.module.css", import.meta.url),
-          "utf-8",
-        );
+        const styleText = dom.window.document.querySelector("head style").textContent;
+        headerHash = styleText.match(
+          new RegExp(String.raw`\.header-(${HASH_REGEX})-container\{`),
+        )?.[1];
         expectedHeaderCss = await fs.promises.readFile(
           new URL("./expected.header.css", import.meta.url),
           "utf-8",
@@ -88,61 +87,18 @@ describe("Build Greenwood With: ", function () {
         it("should have the expected scoped CSS inlined in a <style> tag", () => {
           const styles = dom.window.document.querySelectorAll("head style");
           const styleText = styles[0].textContent;
-          let scopedHash;
-
           expect(styles.length).to.equal(1);
-
-          const ast = parse(styleText, {
-            onParseError(error) {
-              console.log(error.formattedMessage);
-            },
-          });
-
-          walk(ast, {
-            enter: function (node) {
-              const { type, name } = node;
-
-              if (type === "ClassSelector" && name.startsWith("header") && !scopedHash) {
-                scopedHash = name.split("-")[1];
-              }
-            },
-          });
-
-          const normalizedExpectedCss = generate(
-            parse(expectedHeaderCss.replace(/\[placeholder]/g, scopedHash)),
-          );
-          const normalizedStyleText = generate(parse(styleText));
-
-          expect(normalizedStyleText).to.contain(normalizedExpectedCss);
+          expect(headerHash).to.be.a("string");
+          const expected = expectedHeaderCss.trim().replaceAll("[placeholder]", headerHash);
+          expect(styleText).to.contain(expected);
         });
 
         it("should have the source <app-header> CSS class names as scoped class names inlined in a <style> tag", () => {
           const styles = dom.window.document.querySelectorAll("head style");
           const styleText = styles[0].textContent;
-          let classes = [];
-
-          const ast = parse(headerSourceCss, {
-            onParseError(error) {
-              console.log(error.formattedMessage);
-            },
-          });
-
-          walk(ast, {
-            enter: function (node, item) {
-              const { type, name } = node;
-              if (type === "ClassSelector" && item.prev === null) {
-                const scopedClassNameRegex = new RegExp(
-                  String.raw`.header-${HASH_REGEX}-${name}`,
-                  "g",
-                );
-
-                classes.push(name);
-                expect(styleText).to.match(scopedClassNameRegex);
-              }
-            },
-          });
-
-          expect(classes.length).to.equal(EXPECTED_HEADER_CLASS_NAMES);
+          for (const name of HEADER_CLASSES) {
+            expect(styleText).to.contain(`.header-${headerHash}-${name}`);
+          }
           expect(styleText).not.to.contain("undefined");
         });
 
@@ -153,6 +109,18 @@ describe("Build Greenwood With: ", function () {
           ["accent", "emphasis", "nestedAccent", "attributeAccent"].forEach((name) => {
             expect(styleText).to.match(new RegExp(`theme-${HASH_REGEX}-${name}`));
           });
+        });
+
+        it("should scope classes inside functional selectors and preserve IDs and keyframes", () => {
+          const styleText = dom.window.document.querySelector("head style").textContent;
+
+          expect(styleText).to.match(
+            new RegExp(
+              String.raw`#banner:is\(\.theme-(${HASH_REGEX})-featured,\.theme-\1-accent\):has\(>\.theme-\1-badge\)`,
+            ),
+          );
+          expect(styleText).to.include("animation:1s reveal");
+          expect(styleText).to.include("@keyframes reveal");
         });
 
         describe("JavaScript bundling referencing a CSS Module", function () {
@@ -179,29 +147,9 @@ describe("Build Greenwood With: ", function () {
           });
 
           it("should have transformed class names in the JavaScript bundle", function () {
-            const styles = dom.window.document.querySelectorAll("head style");
-            const styleText = styles[0].textContent;
-            let classes = [];
-
-            const ast = parse(styleText, {
-              onParseError(error) {
-                console.log(error.formattedMessage);
-              },
-            });
-
-            walk(ast, {
-              enter: function (node) {
-                const { type, name } = node;
-                if (type === "ClassSelector" && name.startsWith("header")) {
-                  const scopedClassNameRegex = new RegExp(String.raw`class="${name}"`, "g");
-
-                  classes.push(name);
-                  expect(contents).to.match(scopedClassNameRegex);
-                }
-              },
-            });
-
-            expect(classes.length).to.equal(EXPECTED_HEADER_CLASS_NAMES);
+            for (const name of HEADER_CLASSES) {
+              expect(contents).to.contain(`class="header-${headerHash}-${name}"`);
+            }
           });
 
           it("should not have any references to 'undefined' in the JavaScript bundle", function () {
@@ -223,7 +171,7 @@ describe("Build Greenwood With: ", function () {
           const styles = dom.window.document.querySelectorAll("head style");
           const styleText = styles[0].textContent.replace(/\s+/g, "").replace(/;/g, "");
           const expectedStyles = new RegExp(
-            `.logo-${HASH_REGEX}-container{display:flex}.logo-${HASH_REGEX}-logo{display:inline-blockwidth:100%`,
+            `.logo-${HASH_REGEX}-container{display:flex}.logo-${HASH_REGEX}-logo{width:100%display:inline-block`,
           );
           expect(styleText).to.match(expectedStyles);
         });

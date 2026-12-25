@@ -110,7 +110,7 @@ describe("Build Greenwood With: ", function () {
         const scriptContents = fs.readFileSync(scripts[0], "utf-8");
 
         expect(scriptContents).to.match(
-          /const ([A-Za-z_$][\w$]*)=new CSSStyleSheet;\1\.replaceSync\("\.spectrum-Card\{--spectrum-card-background-color/,
+          /const ([A-Za-z_$][\w$]*)=new CSSStyleSheet;\1\.replaceSync\(["'].*?\.spectrum-Card\{--spectrum-card-background-color/,
         );
       });
 
@@ -132,7 +132,7 @@ describe("Build Greenwood With: ", function () {
           ":host{color:red}",
         );
         expect(fs.readFileSync(new URL(`public/${blue}`, outputUrl), "utf-8")).to.equal(
-          ":host{color:blue}",
+          ":host{color:#00f}",
         );
       });
     });

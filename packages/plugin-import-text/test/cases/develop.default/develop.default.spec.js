@@ -69,12 +69,13 @@ describe("Develop Greenwood With: ", function () {
       // https://github.com/ProjectEvergreen/greenwood/issues/766
       // https://unpkg.com/browse/bootstrap@4.6.1/dist/css/bootstrap.css
       // https://unpkg.com/browse/font-awesome@4.7.0/css/font-awesome.css
-      // TODO looks like this use case is "broken" within csstree
-      // https://github.com/csstree/csstree/issues/179
-      xit("should return an ECMASCript module", function () {
-        expect(data.replace("\n", "").replace(/ /g, "").trim()).to.equal(
-          "consttext=`*{background-image:url('/assets/background.jpg');font-family:'Arial';}.blockquote-footer::before{content:\"\\\\2014\\\\00A0\";}.fa-chevron-right:before{content:\"\\\\f054\";}`;exportdefaulttext;",
-        );
+      it("should preserve CSS escape sequences in the exported text", async function () {
+        const { default: css } = await import(`data:text/javascript,${encodeURIComponent(data)}`);
+
+        expect(css).to.contain("/assets/background.jpg");
+        expect(css).to.contain('content: "\u2014\u00a0"');
+        expect(css).to.contain('content: "\uf054"');
+        expect(css).to.contain('content: "`${literal}"');
       });
     });
 

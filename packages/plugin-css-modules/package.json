@@ -40,7 +40,7 @@
   "dependencies": {
     "acorn": "^8.14.0",
     "acorn-walk": "^8.3.4",
-    "css-tree": "^3.0.0",
+    "lightningcss": "^1.33.0",
     "node-html-parser": "^9.0.23"
   },
   "devDependencies": {

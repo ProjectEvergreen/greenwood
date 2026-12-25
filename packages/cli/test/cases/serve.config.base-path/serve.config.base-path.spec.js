@@ -267,7 +267,7 @@ describe("Serve Greenwood With: ", function () {
       it("should return the correct response body", function (done) {
         expect(body).to.match(
           new RegExp(
-            `\\*\\{color:blue;background-image:url\\('/my-path/images/webcomponents\\.${HASH_REGEX}\\.jpg'\\);\\}`,
+            `\\*\\{color:#00f;background-image:url\\(/my-path/images/webcomponents\\.${HASH_REGEX}\\.jpg\\)\\}`,
           ),
         );
         done();
