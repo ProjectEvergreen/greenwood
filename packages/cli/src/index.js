@@ -1,9 +1,11 @@
 import { generateCompilation } from "./lifecycles/compile.js";
+import { flushBenchMetrics, resetBenchMetrics } from "./lib/bench-utils.js";
 import { writeSync } from "node:fs";
 import { format } from "node:util";
 
 async function run(command) {
   process.env.__GWD_COMMAND__ = command;
+  resetBenchMetrics();
 
   try {
     console.info(`Running Greenwood with the ${command} command.`);
@@ -30,6 +32,7 @@ async function run(command) {
         `);
         break;
     }
+    await flushBenchMetrics();
     process.exit(0);
   } catch (err) {
     // write synchronously so process.exit() cannot discard an asynchronous stderr write.

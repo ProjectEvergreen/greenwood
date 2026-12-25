@@ -11,3 +11,4 @@ packages/cli/test/cases/develop.plugins.context/fixtures/my-layouts/app.html
 packages/cli/test/cases/**/wasm_hello_world.js
 /.nx/workspace-data
 pnpm-lock.yaml
+benchmarks/.work/

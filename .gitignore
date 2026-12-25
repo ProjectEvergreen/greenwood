@@ -20,3 +20,4 @@ adapter-output/
 .aws-output/
 .deno-deploy/
 /.nx/workspace-data
+benchmarks/.work/

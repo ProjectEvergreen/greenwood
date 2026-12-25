@@ -1,5 +1,6 @@
 ls:
   .js: lowercase
+  .ts: lowercase
   .json: lowercase
   .css: lowercase
   .html: lowercase
@@ -15,6 +16,7 @@ ignore:
   - .git
   - www/public
   - www/.greenwood
+  - benchmarks/.work
   - node_modules
   - packages/cli/node_modules
   - packages/init/node_modules
