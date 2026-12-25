@@ -14,13 +14,15 @@ on:
         default: ""
         required: false
 
-concurrency:
-  group: benchmark-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
   benchmark:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'benchmark')
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'benchmark') ||
+      (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'benchmark'))
+    concurrency:
+      group: benchmark-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
 
     steps:
@@ -45,6 +47,7 @@ jobs:
         with:
           package_json_file: head/package.json
           cache: true
+          cache_dependency_path: head/pnpm-lock.yaml
 
       - name: Install dependencies (head)
         working-directory: head
