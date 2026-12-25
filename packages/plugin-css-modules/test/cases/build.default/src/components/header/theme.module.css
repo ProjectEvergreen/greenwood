@@ -3,3 +3,13 @@ p .nestedAccent:hover,
 [data-state="active"] .attributeAccent {
   color: rebeccapurple;
 }
+
+#banner:is(.featured, .accent):has(> .badge) {
+  animation: reveal 1s;
+}
+
+@keyframes reveal {
+  to {
+    opacity: 1;
+  }
+}

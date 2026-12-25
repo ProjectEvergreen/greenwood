@@ -59,7 +59,7 @@ describe("Build Greenwood With: ", function () {
 
     describe("Page referencing external nested CSS file", function () {
       it("should output correctly processed nested CSS as non nested", function () {
-        const expectedCss = "body{color:red}h1{color:blue}";
+        const expectedCss = "body{color:red}h1{color:#00f}";
         const cssFiles = glob.sync(fileURLToPath(new URL("styles/*.css", this.context.publicDir)));
         const css = fs.readFileSync(cssFiles[0], "utf-8");
 
@@ -81,11 +81,9 @@ describe("Build Greenwood With: ", function () {
         expect(headerFiles.length).to.equal(1);
         expect(js).to.match(themeRegex);
         expect(js).to.match(headerRegex);
-        expect(
-          js.indexOf(
-            "const s=new CSSStyleSheet;s.replaceSync('.spectrum{--spectrum-font-family-ar:myriad-arabic",
-          ) >= 0,
-        ).to.equal(true);
+        expect(js).to.match(
+          /new CSSStyleSheet;\w+\.replaceSync\(["'].*?\.spectrum\{--spectrum-font-family-ar:myriad-arabic/,
+        );
       });
     });
   });

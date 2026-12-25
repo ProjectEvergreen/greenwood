@@ -51,6 +51,7 @@
  *.    wasm.html
  *   styles/
  *     main.css
+ *     reset.css
  *   wasm/
  *     index.js
  *     wasm_hello_world_bg.wasm
@@ -255,9 +256,8 @@ describe("Develop Greenwood With: ", function () {
         done();
       });
 
-      it("should return the correct response body", function (done) {
-        expect(body).to.contain("*{color:blue}");
-        done();
+      it("should bundle imports without minifying CSS during development", function () {
+        expect(body).to.equal("body {\n  margin: 0;\n}\n\n* {\n  color: #00f;\n}\n");
       });
     });
 
@@ -727,7 +727,7 @@ describe("Develop Greenwood With: ", function () {
       });
 
       it("should correctly return CSS from the developers local files", function (done) {
-        expect(body).to.contain(":root{--sans-font:-apple-system");
+        expect(body).to.contain(":root {\n  --sans-font: -apple-system");
         done();
       });
     });

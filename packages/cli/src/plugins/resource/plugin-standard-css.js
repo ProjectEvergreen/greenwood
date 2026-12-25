@@ -6,365 +6,164 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { generate, parse, walk } from "css-tree";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundleAsync } from "lightningcss";
 import { hashString } from "../../lib/hashing-utils.js";
 import {
   getResolvedHrefFromPathnameShortcut,
   isPackageResourcePath,
 } from "../../lib/node-modules-utils.js";
 import { resolve } from "../../lib/vendor/import-meta-resolve.js";
-import { isLocalLink, fileUrlToResolvedPrefixPath } from "../../lib/resource-utils.js";
+import { fileUrlToResolvedPrefixPath } from "../../lib/resource-utils.js";
 import { derivePackageRoot } from "../../lib/walker-package-ranger.js";
 
-function bundleCss(body, sourceUrl, compilation, workingUrl) {
-  const { projectDirectory, outputDir, userWorkspace, scratchDir } = compilation.context;
-  const ast = parse(body, {
-    onParseError(error) {
-      console.log(error.formattedMessage);
-    },
-  });
-  let optimizedCss = "";
+// Leave absolute URLs (including data: URLs) and protocol-relative URLs to the browser.
+function isExternalCssUrl(value) {
+  return !value || value.startsWith("//") || URL.canParse(value);
+}
 
-  walk(ast, {
-    enter: function (node, item) {
-      const { type, name, value, children } = node;
+// Both @import and url() can use Greenwood's package shortcuts and workspace-root paths.
+// Only relative paths depend on which stylesheet declared the reference.
+function resolveCssUrl(value, parent, context) {
+  const { projectDirectory, userWorkspace, scratchDir } = context;
 
-      if (
-        (type === "String" || type === "Url") &&
-        this.atrulePrelude &&
-        this.atrule.name === "import"
-      ) {
-        const { value } = node;
-        const segments = value.split("/") ?? "";
-        const isBareSpecifier =
-          segments[0].startsWith("@") ||
-          (!segments[0].startsWith(".") && !segments[0].startsWith("/"));
+  if (isPackageResourcePath(value)) {
+    return new URL(getResolvedHrefFromPathnameShortcut(value, projectDirectory));
+  }
 
-        if (isLocalLink(value)) {
-          if (value.startsWith(".") || value.startsWith("/") || isPackageResourcePath(value)) {
-            const resolvedUrl = isPackageResourcePath(value)
-              ? new URL(getResolvedHrefFromPathnameShortcut(value, projectDirectory))
-              : value.startsWith("/")
-                ? new URL(`.${value}`, userWorkspace)
-                : new URL(value, workingUrl ?? sourceUrl);
+  if (value.startsWith("/")) {
+    return new URL(`.${value}`, userWorkspace);
+  }
 
-            const importContents = fs.readFileSync(resolvedUrl, "utf-8");
+  // Inline styles are extracted into scratch files but their paths refer to the workspace.
+  if (parent.href.startsWith(scratchDir.href)) {
+    return new URL(`./${value.replace(/\.\.\//g, "").replace("./", "")}`, userWorkspace);
+  }
 
-            optimizedCss += bundleCss(importContents, sourceUrl, compilation, resolvedUrl);
-          } else if (isBareSpecifier) {
-            const parent = workingUrl ?? sourceUrl;
-            const relativeUrl = new URL(`./${value}`, parent);
-            // Resolve # import aliases through package.json imports instead of treating them as relative files.
-            const resolvedUrl =
-              workingUrl && !value.startsWith("#") && fs.existsSync(relativeUrl)
-                ? relativeUrl
-                : new URL(resolve(value, parent));
-            const importContents = fs.readFileSync(resolvedUrl, "utf-8");
+  return new URL(value, parent);
+}
 
-            optimizedCss += bundleCss(importContents, sourceUrl, compilation, resolvedUrl);
-          } else {
-            console.warn(`Unable to resolve ${value} from file => ${sourceUrl}`);
-          }
-        } else {
-          optimizedCss += `@import url('${value}');`;
+function resolveCssImport(value, parent, context) {
+  // Lightning CSS keeps external imports and their conditions in the output.
+  // They must precede bundled imports so they can stay at the top of the stylesheet.
+  if (isExternalCssUrl(value)) {
+    return { external: value };
+  }
+
+  // An unprefixed path may be a sibling stylesheet or a package specifier.
+  // Always resolve # aliases through the importing package's imports map.
+  const relative = resolveCssUrl(value, parent, context);
+  if (
+    value.startsWith(".") ||
+    value.startsWith("/") ||
+    (!value.startsWith("#") && fs.existsSync(relative))
+  ) {
+    return fileURLToPath(relative);
+  }
+
+  return fileURLToPath(resolve(value, parent));
+}
+
+function bundleAsset(value, parent, compilation) {
+  // A fragment such as url(#clip) references an element in the document.
+  if (isExternalCssUrl(value) || value.startsWith("#")) {
+    return value;
+  }
+
+  const { outputDir, userWorkspace } = compilation.context;
+  const resolvedUrl = resolveCssUrl(value, parent, compilation.context);
+  if (!fs.existsSync(resolvedUrl)) {
+    console.warn(
+      `Unable to locate ${value}.  You may need to manually copy this file from its source location to the build output directory.`,
+    );
+    return value;
+  }
+
+  // Slice the original URL to preserve even an empty query before a font fragment (?#iefix).
+  const href = resolvedUrl.href;
+  resolvedUrl.search = "";
+  resolvedUrl.hash = "";
+  const queryAndFragment = href.slice(resolvedUrl.href.length);
+  const isDev = process.env.__GWD_COMMAND__ === "develop";
+  let assetPath;
+
+  if (resolvedUrl.href.startsWith(userWorkspace.href)) {
+    assetPath = resolvedUrl.href.replace(userWorkspace.href, "/");
+  } else if (isDev) {
+    // The dev server can serve files outside the workspace through Greenwood's /~ prefix.
+    assetPath = fileUrlToResolvedPrefixPath(resolvedUrl);
+  } else {
+    const root = derivePackageRoot(resolvedUrl.href);
+    if (root) {
+      const { name } = JSON.parse(fs.readFileSync(new URL("./package.json", root), "utf-8"));
+      // Some hosts exclude node_modules from deployed sites. See #1431.
+      assetPath = `/node-modules/${name}/${resolvedUrl.href.slice(root.length)}`;
+    } else {
+      assetPath = `/assets/${path.basename(resolvedUrl.pathname)}`;
+    }
+  }
+
+  if (!isDev) {
+    const hash = hashString(fs.readFileSync(resolvedUrl, "utf-8"));
+    const ext = path.extname(assetPath);
+    assetPath = `${assetPath.slice(0, assetPath.length - ext.length)}.${hash}${ext}`;
+    const destination = new URL(`.${assetPath}`, outputDir);
+
+    // Content-hashed destinations can be shared by multiple stylesheets.
+    if (!fs.existsSync(destination)) {
+      fs.mkdirSync(new URL("./", destination), { recursive: true });
+      fs.copyFileSync(resolvedUrl, destination);
+    }
+  }
+
+  return `${compilation.config.basePath}${assetPath}${queryAndFragment}`;
+}
+
+async function bundleCss(body, sourceUrl, compilation) {
+  const filename = fileURLToPath(sourceUrl);
+  let sources;
+  let parent = sourceUrl;
+
+  const { code } = await bundleAsync({
+    filename,
+    // Development still needs bundled imports and resolved assets, but keeps readable CSS.
+    minify: process.env.__GWD_COMMAND__ === "build",
+    visitor: {
+      // Lightning CSS visits the combined stylesheet. Only rules carry a source index,
+      // so remember the declaring file for relative URLs, including those in custom properties.
+      StyleSheet(sheet) {
+        sources = sheet.sources.map((file) => pathToFileURL(file));
+      },
+      Rule({ type, value }) {
+        if (value?.loc) {
+          parent = sources[value.loc.source_index];
         }
-      } else if (type === "Url" && this.atrule?.name !== "import") {
-        if (!isLocalLink(value) || value.startsWith("data:")) {
-          optimizedCss += `url('${value}')`;
-          return;
-        }
 
-        const { basePath } = compilation.config;
-
-        /*
-         * Our resolution algorithm works as follows:
-         * 1. First, check if it is a shortcut alias to node_modules, in which we use Node's resolution algorithm
-         * 2. Next, check if it is an absolute path "escape" hatch based path and just resolve to the user's workspace
-         * 3. If there is a workingUrl, then just join the current value with the current working file we're processing
-         * 4. If the starting file is in the scratch directory, likely means it is just an extracted inline <style> tag, so resolve to user workspace
-         * 5. Lastly, match the current value with the current source file
-         */
-        const urlPrefix = value.startsWith(".") ? "" : "./";
-        const resolvedUrl = isPackageResourcePath(value)
-          ? new URL(getResolvedHrefFromPathnameShortcut(value, projectDirectory))
-          : value.startsWith("/")
-            ? new URL(`.${value}`, userWorkspace)
-            : workingUrl
-              ? new URL(`${urlPrefix}${value}`, workingUrl)
-              : sourceUrl.href.startsWith(scratchDir.href)
-                ? new URL(`./${value.replace(/\.\.\//g, "").replace("./", "")}`, userWorkspace)
-                : new URL(`${urlPrefix}${value}`, sourceUrl);
-
-        if (fs.existsSync(resolvedUrl)) {
-          const isDev = process.env.__GWD_COMMAND__ === "develop";
-          let finalValue = "";
-
-          if (resolvedUrl.href.startsWith(userWorkspace.href)) {
-            // truncate to just get /path/in/users/workspace.png
-            finalValue = resolvedUrl.href.replace(userWorkspace.href, "/");
-          } else {
-            const resolvedRoot = derivePackageRoot(resolvedUrl.href);
-
-            if (isDev) {
-              finalValue = fileUrlToResolvedPrefixPath(resolvedUrl);
-            } else if (resolvedRoot) {
-              const { name } = JSON.parse(
-                fs.readFileSync(new URL("./package.json", resolvedRoot), "utf-8"),
-              );
-              finalValue = `/node_modules/${name}/${resolvedUrl.href.slice(resolvedRoot.length)}`;
-            } else {
-              finalValue = `/assets/${resolvedUrl.pathname.split("/").pop()}`;
-            }
-          }
-
-          if (!isDev) {
-            const hash = hashString(fs.readFileSync(resolvedUrl, "utf-8"));
-            const ext = resolvedUrl.pathname.split(".").pop();
-
-            finalValue = finalValue.replace(`.${ext}`, `.${hash}.${ext}`);
-            // "obfuscate" these file names since some hosting platforms may ignore node_modules within the build folder
-            // https://github.com/ProjectEvergreen/greenwood/issues/1431
-            finalValue = finalValue.replace("/node_modules/", "/node-modules/");
-
-            fs.mkdirSync(new URL(`.${path.dirname(finalValue)}/`, outputDir), {
-              recursive: true,
-            });
-
-            const destinationUrl = new URL(`.${finalValue}`, outputDir);
-
-            // destination names are content-hashed, so an existing file is already correct
-            if (!fs.existsSync(destinationUrl)) {
-              fs.copyFileSync(resolvedUrl, destinationUrl);
-            }
-          }
-
-          optimizedCss += `url('${basePath}${finalValue}')`;
-        } else {
-          console.warn(
-            `Unable to locate ${value}.  You may need to manually copy this file from its source location to the build output directory.`,
+        // A late @import after an unknown at-rule (e.g. @tailwind) can survive bundling.
+        // Fail here before emitting a local path that won't resolve in the output directory.
+        if (type === "import" && !isExternalCssUrl(value.url)) {
+          throw new Error(
+            `Could not bundle @import "${value.url}" in ${filename}. Move imports before other rules.`,
           );
-          optimizedCss += `url('${value}')`;
         }
-      } else if (type === "Atrule" && name !== "import") {
-        optimizedCss += `@${name} `;
-      } else if (type === "AtrulePrelude" && this.atrule.name !== "import") {
-        optimizedCss += generate(node);
-
-        return walk.skip;
-      } else if (type === "TypeSelector") {
-        optimizedCss += name;
-      } else if (type === "IdSelector") {
-        optimizedCss += `#${name}`;
-      } else if (type === "ClassSelector") {
-        optimizedCss += `.${name}`;
-      } else if (type === "NestingSelector") {
-        optimizedCss += "&";
-      } else if (type === "PseudoClassSelector") {
-        optimizedCss += `:${name}`;
-
-        if (children) {
-          switch (name) {
-            case "dir":
-            case "host":
-            case "is":
-            case "has":
-            case "lang":
-            case "not":
-            case "nth-child":
-            case "nth-last-child":
-            case "nth-of-type":
-            case "nth-last-of-type":
-            case "where":
-              optimizedCss += "(";
-              break;
-            default:
-              break;
-          }
-        }
-      } else if (type === "PseudoElementSelector") {
-        optimizedCss += `::${name}`;
-
-        switch (name) {
-          case "highlight":
-          case "part":
-          case "slotted":
-          case "view-transition-group":
-          case "view-transition-image-pair":
-          case "view-transition-old":
-          case "view-transition-new":
-            optimizedCss += "(";
-            break;
-          default:
-            break;
-        }
-      } else if (type === "Function") {
-        /* ex: border-left: 3px solid var(--color-secondary); */
-        if (
-          this.declaration &&
-          item.prev &&
-          item.prev.data.type !== "Operator" &&
-          item.prev.data.type !== "Url"
-        ) {
-          optimizedCss += " ";
-        }
-        optimizedCss += `${name}(`;
-      } else if (type === "Parentheses" || type === "SupportsDeclaration") {
-        optimizedCss += "(";
-      } else if (type === "Block") {
-        optimizedCss += "{";
-      } else if (type === "AttributeSelector") {
-        optimizedCss += "[";
-      } else if (type === "Combinator") {
-        optimizedCss += name;
-      } else if (type === "Nth") {
-        const { nth } = node;
-
-        switch (nth.type) {
-          case "AnPlusB":
-            if (nth.a) {
-              optimizedCss += nth.a === "-1" ? "-n" : `${nth.a}n`;
-            }
-            if (nth.b) {
-              optimizedCss += nth.a ? `+${nth.b}` : nth.b;
-            }
-            break;
-          default:
-            break;
-        }
-      } else if (type === "Declaration") {
-        optimizedCss += `${node.property}:`;
-      } else if (
-        type === "Identifier" ||
-        type === "Hash" ||
-        type === "Dimension" ||
-        type === "Number" ||
-        (type === "String" && this.atrule?.type !== "import") ||
-        type === "Operator" ||
-        type === "Raw" ||
-        type === "Percentage"
-      ) {
-        if (item && item.prev && type !== "Operator" && item.prev.data.type !== "Operator") {
-          optimizedCss += " ";
-        }
-
-        switch (type) {
-          case "Dimension":
-            optimizedCss += `${value}${node.unit}`;
-            break;
-          case "Percentage":
-            optimizedCss += `${value}%`;
-            break;
-          case "Hash":
-            optimizedCss += `#${value}`;
-            break;
-          case "Identifier":
-            optimizedCss += name;
-            break;
-          case "Number":
-            optimizedCss += value;
-            break;
-          case "Operator":
-            optimizedCss += value;
-            break;
-          case "String":
-            optimizedCss += `'${value}'`;
-            break;
-          case "Raw":
-            optimizedCss += `${value.trim()}`;
-            break;
-          default:
-            break;
-        }
-      }
+      },
+      Url(url) {
+        return { ...url, url: bundleAsset(url.url, parent, compilation) };
+      },
     },
-    leave: function (node, item) {
-      switch (node.type) {
-        case "Atrule":
-          if (!node.block && node.name !== "import") {
-            optimizedCss += ";";
-          }
-          break;
-        case "Block":
-          optimizedCss += "}";
-          break;
-        case "Function":
-        case "Parentheses":
-        case "SupportsDeclaration":
-          optimizedCss += ")";
-          break;
-        case "PseudoClassSelector":
-          if (node.children) {
-            switch (node.name) {
-              case "dir":
-              case "host":
-              case "is":
-              case "has":
-              case "lang":
-              case "not":
-              case "nth-child":
-              case "nth-last-child":
-              case "nth-last-of-type":
-              case "nth-of-type":
-              case "where":
-                optimizedCss += ")";
-                break;
-              default:
-                break;
-            }
-          }
-          break;
-        case "PseudoElementSelector":
-          switch (node.name) {
-            case "highlight":
-            case "part":
-            case "slotted":
-            case "view-transition-group":
-            case "view-transition-image-pair":
-            case "view-transition-old":
-            case "view-transition-new":
-              optimizedCss += ")";
-              break;
-            default:
-              break;
-          }
-          break;
-        case "Declaration":
-          if (node.important) {
-            optimizedCss += "!important";
-          }
-
-          if (item?.next || (item?.prev && !item?.next)) {
-            optimizedCss += ";";
-          }
-
-          break;
-        case "Selector":
-          if (item.next) {
-            optimizedCss += ",";
-          }
-          break;
-        case "AttributeSelector":
-          if (node.matcher) {
-            // TODO better way to do this?
-            // https://github.com/csstree/csstree/issues/207
-            const name = node.name.name;
-            const value =
-              node.value.type === "Identifier" ? node.value.name : `'${node.value.value}'`;
-
-            optimizedCss = optimizedCss.replace(
-              `${name}${value}`,
-              () => `${name}${node.matcher}${value}`,
-            );
-          }
-          optimizedCss += "]";
-          break;
-        default:
-          break;
-      }
+    resolver: {
+      read(file) {
+        // Earlier resource plugins may have changed the entry stylesheet in memory.
+        // Only its imports need to be read from disk.
+        return file === filename ? body : fs.promises.readFile(file, "utf-8");
+      },
+      resolve(value, from) {
+        return resolveCssImport(value, pathToFileURL(from), compilation.context);
+      },
     },
   });
 
-  return optimizedCss;
+  return code.toString();
 }
 
 class StandardCssResource {
@@ -401,7 +200,7 @@ class StandardCssResource {
   async intercept(url, request, response) {
     let body =
       this.compilation.config.optimization !== "none"
-        ? bundleCss(await response.text(), url, this.compilation)
+        ? await bundleCss(await response.text(), url, this.compilation)
         : await response.text();
     let headers = new Headers();
 
@@ -410,7 +209,8 @@ class StandardCssResource {
         url.searchParams?.get("polyfill") === "type-css") &&
       !url.searchParams.has("type")
     ) {
-      const contents = body.replace(/\r?\n|\r/g, " ").replace(/\\/g, "\\\\");
+      // Keep CSS escapes, backticks and literal ${} intact inside the generated JS template.
+      const contents = body.replace(/\r?\n|\r/g, " ").replace(/\\|`|\$\{/g, "\\$&");
 
       body = `const sheet = new CSSStyleSheet();sheet.replaceSync(\`${contents}\`);export default sheet;`;
       headers.set("Content-Type", "text/javascript");

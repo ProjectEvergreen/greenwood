@@ -145,8 +145,8 @@ describe("Serve Greenwood With: ", function () {
       });
 
       it("should contain import attributes polyfill syntax for the theme CSS", function (done) {
-        expect(text).to.contain('const t=new CSSStyleSheet;t.replaceSync("a{color:blue}");');
-        expect(contents).to.contain('const t=new CSSStyleSheet;t.replaceSync("a{color:blue}");');
+        expect(text).to.contain('const t=new CSSStyleSheet;t.replaceSync("a{color:#00f}");');
+        expect(contents).to.contain('const t=new CSSStyleSheet;t.replaceSync("a{color:#00f}");');
 
         done();
       });

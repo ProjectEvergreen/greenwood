@@ -31,7 +31,6 @@
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
 import fs from "node:fs";
-import { generate, parse, walk } from "css-tree";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { startServer, stopServer } from "../../../../../test/server.js";
@@ -66,19 +65,19 @@ describe("Develop Greenwood With: ", function () {
     });
 
     describe("index.html with expected CSS and SSR contents", function () {
-      const EXPECTED_HEADER_CLASS_NAMES = 8;
+      const HEADER_CLASSES = ["container", "navBarMenu", "navBarMenuItem"];
       let dom;
-      let headerSourceCss;
+      let headerHash;
       let expectedHeaderCss;
 
       before(async function () {
         const response = await fetch(`${hostname}/`);
 
         dom = new JSDOM(await response.text());
-        headerSourceCss = await fs.promises.readFile(
-          new URL("./src/components/header/header.module.css", import.meta.url),
-          "utf-8",
-        );
+        const styleText = dom.window.document.querySelector("head style").textContent;
+        headerHash = styleText.match(
+          new RegExp(String.raw`\.header-(${HASH_REGEX})-container \{`),
+        )?.[1];
         expectedHeaderCss = await fs.promises.readFile(
           new URL("./expected.header.css", import.meta.url),
           "utf-8",
@@ -86,64 +85,21 @@ describe("Develop Greenwood With: ", function () {
       });
 
       describe("Header component with CSS Modules", () => {
-        it("should have the expected scoped CSS inlined in a <style> tag", () => {
+        it("should have the expected unminified scoped CSS inlined in a <style> tag", () => {
           const styles = dom.window.document.querySelectorAll("head style");
           const styleText = styles[0].textContent;
-          let scopedHash;
-
           expect(styles.length).to.equal(1);
-
-          const ast = parse(styleText, {
-            onParseError(error) {
-              console.log(error.formattedMessage);
-            },
-          });
-
-          walk(ast, {
-            enter: function (node) {
-              const { type, name } = node;
-
-              if (type === "ClassSelector" && name.startsWith("header") && !scopedHash) {
-                scopedHash = name.split("-")[1];
-              }
-            },
-          });
-
-          const normalizedExpectedCss = generate(
-            parse(expectedHeaderCss.replace(/\[placeholder\]/g, scopedHash)),
-          );
-          const normalizedStyleText = generate(parse(styleText));
-
-          expect(normalizedStyleText).to.contain(normalizedExpectedCss);
+          expect(headerHash).to.be.a("string");
+          const expected = expectedHeaderCss.trim().replaceAll("[placeholder]", headerHash);
+          expect(styleText).to.contain(expected);
         });
 
         it("should have the source <app-header> CSS class names as scoped class names inlined in a <style> tag", () => {
           const styles = dom.window.document.querySelectorAll("head style");
           const styleText = styles[0].textContent;
-          let classes = [];
-
-          const ast = parse(headerSourceCss, {
-            onParseError(error) {
-              console.log(error.formattedMessage);
-            },
-          });
-
-          walk(ast, {
-            enter: function (node, item) {
-              const { type, name } = node;
-              if (type === "ClassSelector" && item.prev === null) {
-                const scopedClassNameRegex = new RegExp(
-                  String.raw`\.header-${HASH_REGEX}-${name}`,
-                  "g",
-                );
-
-                classes.push(name);
-                expect(styleText).to.match(scopedClassNameRegex);
-              }
-            },
-          });
-
-          expect(classes.length).to.equal(EXPECTED_HEADER_CLASS_NAMES);
+          for (const name of HEADER_CLASSES) {
+            expect(styleText).to.contain(`.header-${headerHash}-${name}`);
+          }
           expect(styleText).not.to.contain("undefined");
         });
 
@@ -154,14 +110,6 @@ describe("Develop Greenwood With: ", function () {
             const response = await fetch(`${hostname}/components/header/header.js`);
 
             contents = await response.text();
-            headerSourceCss = await fs.promises.readFile(
-              new URL("./src/components/header/header.module.css", import.meta.url),
-              "utf-8",
-            );
-            expectedHeaderCss = await fs.promises.readFile(
-              new URL("./expected.header.css", import.meta.url),
-              "utf-8",
-            );
           });
 
           it("should not have any references to CSS modules in the JavaScript bundle", function () {
@@ -169,29 +117,9 @@ describe("Develop Greenwood With: ", function () {
           });
 
           it("should have transformed class names in the JavaScript bundle", function () {
-            const styles = dom.window.document.querySelectorAll("head style");
-            const styleText = styles[0].textContent;
-            let classes = [];
-
-            const ast = parse(styleText, {
-              onParseError(error) {
-                console.log(error.formattedMessage);
-              },
-            });
-
-            walk(ast, {
-              enter: function (node) {
-                const { type, name } = node;
-                if (type === "ClassSelector" && name.startsWith("header")) {
-                  const scopedClassNameRegex = new RegExp(String.raw`class="${name}"`, "g");
-
-                  classes.push(name);
-                  expect(contents).to.match(scopedClassNameRegex);
-                }
-              },
-            });
-
-            expect(classes.length).to.equal(EXPECTED_HEADER_CLASS_NAMES);
+            for (const name of HEADER_CLASSES) {
+              expect(contents).to.contain(`class="header-${headerHash}-${name}"`);
+            }
           });
 
           it("should not have any references to 'undefined' in the JavaScript bundle", function () {
@@ -211,14 +139,10 @@ describe("Develop Greenwood With: ", function () {
           it("should serve the CSS Module as ESM", function () {
             const headerModule = JSON.parse(headerModuleText.replace("export default ", ""));
 
-            expect(Object.keys(headerModule)).to.have.members([
-              "container",
-              "navBarMenu",
-              "navBarMenuItem",
-            ]);
+            expect(Object.keys(headerModule)).to.have.members(HEADER_CLASSES);
 
             Object.entries(headerModule).forEach(([name, scopedName]) => {
-              expect(scopedName).to.match(new RegExp(`header-${HASH_REGEX}-${name}`));
+              expect(scopedName).to.equal(`header-${headerHash}-${name}`);
             });
           });
         });
@@ -229,7 +153,7 @@ describe("Develop Greenwood With: ", function () {
           const styles = dom.window.document.querySelectorAll("head style");
           const styleText = styles[0].textContent.replace(/\s+/g, "").replace(/;/g, "");
           const expectedStyles = new RegExp(
-            String.raw`.logo-${HASH_REGEX}-container{display:flex}.logo-${HASH_REGEX}-logo{display:inline-blockwidth:100%`,
+            String.raw`.logo-${HASH_REGEX}-container{display:flex}.logo-${HASH_REGEX}-logo{width:100%display:inline-block`,
           );
           expect(styleText).to.match(expectedStyles);
         });

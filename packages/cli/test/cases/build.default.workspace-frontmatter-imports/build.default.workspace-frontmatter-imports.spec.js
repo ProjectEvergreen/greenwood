@@ -222,7 +222,7 @@ describe("Build Greenwood With: ", function () {
           const contents = await fs.promises.readFile(cssFiles[0], "utf-8");
 
           expect(cssFiles).to.have.lengthOf(1);
-          expect(contents).to.equal("body{--primary-color:'red'}");
+          expect(contents).to.equal('body{--primary-color:"red"}');
         });
 
         it("should have expected attributes on the `<link>` tag from frontmatter imports", async function () {

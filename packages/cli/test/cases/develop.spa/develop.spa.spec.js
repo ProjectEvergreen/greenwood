@@ -157,7 +157,7 @@ describe("Develop Greenwood With: ", function () {
       });
 
       it("should return the expected body contents", function (done) {
-        expect(body.replace(/\n/g, "").indexOf("*{color:red}")).to.equal(0);
+        expect(body).to.equal("* {\n  color: red;\n}\n");
         done();
       });
     });
@@ -189,7 +189,7 @@ describe("Develop Greenwood With: ", function () {
       });
 
       it("should return the expected body contents", function (done) {
-        expect(body.indexOf(":root{--sans-font:-apple-system")).to.equal(0);
+        expect(body.indexOf(":root {\n  --sans-font: -apple-system")).to.equal(0);
         done();
       });
     });

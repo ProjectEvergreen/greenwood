@@ -4,12 +4,13 @@
  *
  */
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   resolveResourceUrl,
   isPackageResourcePath,
 } from "@greenwood/cli/src/lib/node-modules-utils.js";
 import { parse as hparse } from "node-html-parser";
-import { generate, parse, walk } from "css-tree";
+import { transform } from "lightningcss";
 import * as acornWalk from "acorn-walk";
 import * as acorn from "acorn";
 import { hashString } from "@greenwood/cli/src/lib/hashing-utils.js";
@@ -60,33 +61,40 @@ async function getTransformedScriptContents(scriptUrl, compilation) {
   return await response.text();
 }
 
-function transformCssModule(cssModuleUrl) {
+function transformCssModule(cssModuleUrl, minify = false) {
   const scope = cssModuleUrl.pathname.split("/").pop().split(".")[0];
   const cssContents = fs.readFileSync(cssModuleUrl, "utf-8");
   const hash = hashString(cssContents);
-  const classNameMap = {};
+  const classNameMap = Object.create(null);
 
-  const ast = parse(cssContents, {
-    onParseError(error) {
-      console.log(error.formattedMessage);
-    },
-  });
-
-  walk(ast, {
-    enter: function (node) {
-      if (node.type === "ClassSelector") {
-        const originalName = node.name;
-        const scopedName = `${scope}-${hash}-${originalName}`;
-
-        classNameMap[originalName] = scopedName;
-        node.name = scopedName;
+  // Greenwood scopes only classes. Native CSS Modules would also rename IDs and keyframes.
+  function scopeClasses(node) {
+    if (node.type === "class") {
+      const scopedName = `${scope}-${hash}-${node.name}`;
+      classNameMap[node.name] = scopedName;
+      node.name = scopedName;
+    } else {
+      // Functional selectors like :is(), :has(), and :nth-child(... of ...) contain selectors.
+      for (const child of Object.values(node)) {
+        if (child && typeof child === "object") {
+          scopeClasses(child);
+        }
       }
-    },
+    }
+
+    return node;
+  }
+
+  const { code } = transform({
+    filename: fileURLToPath(cssModuleUrl),
+    code: Buffer.from(cssContents),
+    minify,
+    visitor: { Selector: scopeClasses },
   });
 
   return {
     module: classNameMap,
-    contents: generate(ast),
+    contents: code.toString(),
   };
 }
 
@@ -104,6 +112,8 @@ async function walkAllImportsForCssModules(
 
   const scriptContents = await getTransformedScriptContents(scriptUrl, compilation);
   const additionalScripts = [];
+  const minify =
+    process.env.__GWD_COMMAND__ === "build" && compilation.config.optimization !== "none";
 
   acornWalk.simple(acorn.parse(scriptContents, ACORN_OPTIONS), {
     ImportDeclaration(node) {
@@ -112,7 +122,7 @@ async function walkAllImportsForCssModules(
 
       if (value.endsWith(".module.css") && specifiers.length === 1) {
         const cssModuleUrl = resolveResourceUrl(value, scriptUrl);
-        cssModules.set(cssModuleUrl.href, transformCssModule(cssModuleUrl));
+        cssModules.set(cssModuleUrl.href, transformCssModule(cssModuleUrl, minify));
       } else {
         if (!value) return;
         let recursiveScriptUrl;

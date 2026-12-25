@@ -159,7 +159,7 @@ describe("Build Greenwood With: ", function () {
           const styleTags = dom.window.document.querySelectorAll("head style");
 
           expect(styleTags[0].textContent).to.contain(
-            "*{margin:0;padding:0;font-family:'Comic Sans',sans-serif;}",
+            "*{margin:0;padding:0;font-family:Comic Sans,sans-serif}",
           );
         });
 
@@ -167,7 +167,7 @@ describe("Build Greenwood With: ", function () {
           const styleTags = dom.window.document.querySelectorAll("head style");
 
           expect(styleTags[1].textContent).to.contain("body{color:red}");
-          expect(styleTags[1].textContent).to.contain("[data-price='costs $& $$ $1']");
+          expect(styleTags[1].textContent).to.contain('[data-price="costs $& $$ $1"]');
         });
       });
     });
