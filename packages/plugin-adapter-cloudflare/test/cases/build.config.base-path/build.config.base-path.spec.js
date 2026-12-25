@@ -26,10 +26,14 @@
  *     api/
  *       nested/
  *         endpoint.js
+ *       reports/
+ *         q3(final).js
  *       greeting.js
  *       submit-json.js
  *     docs/
  *       install.html
+ *     languages/
+ *       c++.js
  *     index.html
  *     users.js
  *   styles/
@@ -140,6 +144,25 @@ describe("Build Greenwood With: Cloudflare Adapter and Base Path", function () {
 
       expect(response.status).to.equal(404);
     }
+  });
+
+  // https://github.com/ProjectEvergreen/greenwood/issues/1988
+  describe("Route names with URLPattern syntax characters", function () {
+    it("should serve an SSR route with a + in its name", async function () {
+      const response = await runtime.dispatchFetch(`${hostname}/my-app/languages/c++/`);
+
+      expect(response.status).to.equal(200);
+      expect(await response.text()).to.include("<h1>C++</h1>");
+    });
+
+    it("should serve an API route with parentheses in its name only at its literal path", async function () {
+      const response = await runtime.dispatchFetch(`${hostname}/my-app/api/reports/q3(final)`);
+      const unmatched = await runtime.dispatchFetch(`${hostname}/my-app/api/reports/q3final`);
+
+      expect(response.status).to.equal(200);
+      expect(await response.json()).to.deep.equal({ report: "q3-final" });
+      expect(unmatched.status).to.equal(404);
+    });
   });
 
   // https://github.com/ProjectEvergreen/greenwood/issues/1908

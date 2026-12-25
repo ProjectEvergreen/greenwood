@@ -30,6 +30,8 @@
  *         endpoint.ts
  *       product/
  *         [product-id].ts
+ *       reports/
+ *         q3(final).ts
  *     artists.ts
  *     blog/
  *       first-post.ts
@@ -37,6 +39,8 @@
  *     event/
  *       title.ts # static export
  *     index.html
+ *     languages/
+ *       c++.ts
  *     post.ts
  *     stories/
  *       [slug].ts
@@ -220,6 +224,28 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
 
     expect(response.status).to.equal(200);
     expect(await response.json()).to.deep.equal({ nested: true });
+  });
+
+  // https://github.com/ProjectEvergreen/greenwood/issues/1988
+  it("serves an SSR page with a + in its name", async function () {
+    const response = await requestHandler(new Request("http://localhost/my-app/languages/c++/"));
+
+    expect(response.status).to.equal(200);
+    expect(await response.text()).to.include("<h1>C++</h1>");
+  });
+
+  // https://github.com/ProjectEvergreen/greenwood/issues/1988
+  it("routes an API request with parentheses in the route name only at its literal path", async function () {
+    const response = await requestHandler(
+      new Request("http://localhost/my-app/api/reports/q3(final)"),
+    );
+    const unmatched = await requestHandler(
+      new Request("http://localhost/my-app/api/reports/q3final"),
+    );
+
+    expect(response.status).to.equal(200);
+    expect(await response.json()).to.deep.equal({ report: "q3-final" });
+    expect(unmatched.status).to.equal(404);
   });
 
   it("serves built static HTML for an unmatched page route", async function () {
