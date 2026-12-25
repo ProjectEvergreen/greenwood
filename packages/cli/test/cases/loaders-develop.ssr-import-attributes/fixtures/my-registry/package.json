@@ -1,0 +1,8 @@
+{
+  "name": "my-registry",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./registry.js": "./registry.js"
+  }
+}
