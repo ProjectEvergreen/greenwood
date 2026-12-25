@@ -71,6 +71,22 @@ class BrowserRunner {
         throw new Error(`Unable to prerender ${requestUrl}: navigation returned no HTTP response.`);
       }
 
+      // ShadyCSS leaves an empty scoped <style> behind for bindings inside a template's <style>
+      await page.evaluate(() => {
+        for (const style of document.querySelectorAll("head > style[scope]")) {
+          const placeholder = style.previousSibling;
+          const scope = style.getAttribute("scope");
+          const isGeneratedStyle =
+            placeholder?.nodeType === Node.COMMENT_NODE &&
+            placeholder.textContent.trim() === `Shady DOM styles for ${scope}`;
+
+          if (isGeneratedStyle && style.sheet?.cssRules.length === 0) {
+            style.remove();
+            placeholder.remove();
+          }
+        }
+      });
+
       return await page.content();
     } finally {
       if (!page.isClosed()) {

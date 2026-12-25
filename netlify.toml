@@ -1,12 +1,12 @@
 [build]
   publish = "www/public/"
-  command = "npx puppeteer browsers install chrome && yarn build"
+  command = "pnpm exec puppeteer browsers install chrome && pnpm run build"
 
 [build.processing]
   skip_processing = true
 
 [build.environment]
-  NODE_VERSION = "20.18.3"
+  NODE_VERSION = "24.13.1"
 
 [[redirects]]
   from = "/"

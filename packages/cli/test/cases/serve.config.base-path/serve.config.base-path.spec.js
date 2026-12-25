@@ -18,6 +18,11 @@
  *       "/posts": "https://jsonplaceholder.typicode.com",
  *     },
  *   },
+ *   plugins: [{
+ *     type: "source",
+ *     name: "source-plugin-artists",
+ *     provider: () => ... // returns a page for /artists/one/
+ *   }]
  * }
  *
  * User Workspace
@@ -26,6 +31,8 @@
  *     logo.png
  *   components/
  *     card.js
+ *   layouts/
+ *     test.html
  *   pages/
  *     api/
  *       greeting.js
@@ -56,7 +63,6 @@ describe("Serve Greenwood With: ", function () {
   const publicUrl = new URL("public/", outputUrl);
   let hostname;
   const basePath = "/my-path";
-  const jsHash = "eCbOYUm_";
   let runner;
   let proxyHost;
   let startupUrl;
@@ -213,12 +219,18 @@ describe("Serve Greenwood With: ", function () {
     });
 
     describe("Serve command specific JavaScript behaviors for user authored custom element", function () {
+      let scripts;
       let response = {};
       let body = "";
 
       before(async function () {
-        response = await fetch(`${hostname}${basePath}/card.${jsHash}.js`);
+        scripts = await Array.fromAsync(fs.promises.glob("card.*.js", { cwd: publicUrl }));
+        response = await fetch(`${hostname}${basePath}/${scripts[0]}`);
         body = await response.clone().text();
+      });
+
+      it("should emit exactly one card.js bundle", function () {
+        expect(scripts).to.have.lengthOf(1);
       });
 
       it("should return a 200 status", function (done) {
@@ -341,7 +353,7 @@ describe("Serve Greenwood With: ", function () {
       it("should have expected <greenwood-route> tags in the <body> for each page", function () {
         const routeTags = dom.window.document.querySelectorAll("body > greenwood-route");
 
-        expect(routeTags.length).to.be.equal(5);
+        expect(routeTags.length).to.be.equal(6);
       });
 
       it("should have the expected properties for each <greenwood-route> tag for the home page", function () {
@@ -366,13 +378,24 @@ describe("Serve Greenwood With: ", function () {
         expect(dataset.key).to.be.equal(`${basePath}/_routes/about/index.html`);
       });
 
+      it("should have the expected properties for each <greenwood-route> tag for the source plugin page", function () {
+        const artistRouteTag = Array.from(
+          dom.window.document.querySelectorAll("body > greenwood-route"),
+        ).filter((tag) => tag.dataset.route === `${basePath}/artists/one/`);
+
+        expect(artistRouteTag.length).to.be.equal(1);
+        expect(artistRouteTag[0].dataset.key).to.be.equal(
+          `${basePath}/_routes/artists/one/index.html`,
+        );
+      });
+
       // tests to make sure we filter out 404 page from _route partials
       it("should have the expected top level HTML files (index.html, 404.html) in the output", function () {
         expect(pages.length).to.equal(2);
       });
 
       it("should have the expected number of _route partials in the output directory for each page", function () {
-        expect(partials.length).to.be.equal(5); // 3 partials comes from src/pages/blog/[slug].js
+        expect(partials.length).to.be.equal(6); // 3 partials comes from src/pages/blog/[slug].js
       });
 
       it("should have the expected partial output to match the contents of the home page in the <router-outlet> tag in the <body>", function () {
@@ -397,6 +420,40 @@ describe("Serve Greenwood With: ", function () {
     });
 
     runProxyTests(LABEL, basePath);
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1945
+    describe("Serve command with a source plugin page", function () {
+      let response = {};
+      let dom;
+      let graph;
+
+      before(async function () {
+        response = await fetch(`${hostname}${basePath}/artists/one/`);
+        dom = new JSDOM(await response.clone().text());
+        graph = JSON.parse(fs.readFileSync(new URL("graph.json", publicUrl), "utf-8"));
+      });
+
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
+      it("should have the expected heading tag in the DOM", function () {
+        const headings = dom.window.document.querySelectorAll("body h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("Artist One");
+      });
+
+      it("should have the base path in the route in graph.json", function () {
+        const routes = graph.filter((page) => page.external).map((page) => page.route);
+
+        expect(routes).to.deep.equal([`${basePath}/artists/one/`]);
+      });
+
+      it("should output the page without the base path in the output directory", function () {
+        expect(fs.existsSync(new URL("artists/one/index.html", publicUrl))).to.equal(true);
+      });
+    });
 
     describe("Serve command with dev proxy", function () {
       let response = {};

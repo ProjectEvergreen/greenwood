@@ -403,7 +403,7 @@ async function bundleSsrPages(compilation, optimizePlugins) {
 
     // second pass to link all bundled assets to their resources before optimizing and generating SSR bundles
     await runWithConcurrency(ssrPages, config.concurrency, async (page) => {
-      const { id, route, pageHref } = page;
+      const { route, pageHref } = page;
       const pagePath = new URL(pageHref).pathname.replace(pagesDir.pathname, "./");
       const entryFileUrl = new URL(pageHref);
       const entryFileOutputUrl = new URL(
@@ -464,7 +464,7 @@ async function bundleSsrPages(compilation, optimizePlugins) {
       );
 
       input.push({
-        id,
+        page,
         inputPath: normalizePathnameForWindows(entryFileOutputUrl),
       });
     });

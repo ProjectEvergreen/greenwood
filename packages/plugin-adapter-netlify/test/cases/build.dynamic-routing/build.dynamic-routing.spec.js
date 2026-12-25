@@ -22,11 +22,11 @@
  *   pages/
  *     api/
  *       product/
- *         [id].js
+ *         [product-id].js
  *     artists/
  *       [name].js # uses getStaticPaths
  *     blog/
- *       [slug].js
+ *       [post-slug].js
  *     event/
  *       title.js # has staticExport = true
  */
@@ -90,12 +90,13 @@ describe("Build Greenwood With: ", function () {
       });
     });
 
-    describe("A Dynamic API Route adapter", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("A Dynamic API Route adapter with a hyphenated segment name", function () {
       let apiFunctions;
 
       before(async function () {
         apiFunctions = await Array.fromAsync(
-          fs.glob("api-product--id-.zip", { cwd: netlifyFunctionsOutputUrl }),
+          fs.glob("api-product--product-id-.zip", { cwd: netlifyFunctionsOutputUrl }),
         );
       });
 
@@ -127,13 +128,14 @@ describe("Build Greenwood With: ", function () {
       });
     });
 
-    describe("A Dynamic SSR Page adapter", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("A Dynamic SSR Page adapter with a hyphenated segment name", function () {
       const slug = "my-first-blog-post";
       let pageFunctions;
 
       before(async function () {
         pageFunctions = await Array.fromAsync(
-          fs.glob("blog--slug-.zip", { cwd: netlifyFunctionsOutputUrl }),
+          fs.glob("blog--post-slug-.zip", { cwd: netlifyFunctionsOutputUrl }),
         );
       });
 
@@ -210,8 +212,8 @@ describe("Build Greenwood With: ", function () {
 
       it("should return the expected response when the serverless adapter entry point handler is invoked", async function () {
         expect(redirectsFileContents).to.be.equal(
-          `/blog/:slug /.netlify/functions/blog--slug- 200
-/api/product/:id /.netlify/functions/api-product--id- 200
+          `/blog/:param /.netlify/functions/blog--post-slug- 200
+/api/product/:param /.netlify/functions/api-product--product-id- 200
 `,
         );
       });

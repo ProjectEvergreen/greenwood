@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-renderer-lit",
-  "version": "0.35.1",
+  "version": "0.36.0-alpha.0",
   "description": "A server-side rendering plugin for Lit based Greenwood projects.",
   "repository": {
     "type": "git",
@@ -41,10 +41,11 @@
   },
   "dependencies": {
     "@lit-labs/ssr": "^4.1.0",
-    "@lit-labs/ssr-client": "^1.1.8"
+    "@lit-labs/ssr-client": "^1.1.8",
+    "@lit-labs/ssr-dom-shim": "^1.6.0"
   },
   "devDependencies": {
-    "@greenwood/cli": "^0.35.1",
+    "@greenwood/cli": "workspace:*",
     "lit": "^3.3.3"
   }
 }

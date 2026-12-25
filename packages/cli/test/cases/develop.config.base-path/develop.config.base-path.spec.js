@@ -16,7 +16,12 @@
  *       "/backend": `http://localhost:${process.env.__GWD_TEST_PROXY_PORT__}`,
  *       '/posts': 'https://jsonplaceholder.typicode.com'
  *     }
- *   }
+ *   },
+ *   plugins: [{
+ *     type: 'source',
+ *     name: 'source-plugin-artists',
+ *     provider: () => ... // returns a page for /artists/one/
+ *   }]
  * }
  *
  * User Workspace
@@ -224,6 +229,32 @@ describe("Develop Greenwood With: ", function () {
     });
 
     runProxyTests(LABEL, basePath);
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1945
+    describe("Develop command with a source plugin page", function () {
+      let response = {};
+      let dom;
+
+      before(async function () {
+        response = await fetch(`${hostname}${basePath}/artists/one/`, {
+          headers: {
+            accept: "text/html",
+          },
+        });
+        dom = new JSDOM(await response.clone().text());
+      });
+
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
+      it("should have the expected heading tag in the DOM", function () {
+        const headings = dom.window.document.querySelectorAll("body h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("Artist One");
+      });
+    });
 
     // proxies to https://jsonplaceholder.typicode.com/posts via greenwood.config.js
     describe("Develop command with dev proxy", function () {

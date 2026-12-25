@@ -449,7 +449,7 @@ const generateGraph = async (compilation) => {
           id: node.id ? safeDecodeURIComponent(node.id) : node.id,
           label: node.label ? safeDecodeURIComponent(node.label) : node.label,
           title: node.title ? safeDecodeURIComponent(node.title) : node.title,
-          route: encodeURIComponent(route).replace(/%2F/g, "/"),
+          route: `${basePath}${encodeURIComponent(route).replace(/%2F/g, "/")}`,
           data: {
             ...node.data,
             collection: node.collection ?? "",

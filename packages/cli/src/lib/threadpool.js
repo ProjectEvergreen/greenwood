@@ -56,11 +56,19 @@ class WorkerPool extends EventEmitter {
     worker.on("error", (err) => {
       if (worker[kTaskInfo]) {
         worker[kTaskInfo].done(err, null);
+        worker[kTaskInfo] = null;
       } else {
         this.emit("error", err);
       }
       this.workers.splice(this.workers.indexOf(worker), 1);
       this.addNewWorker();
+    });
+
+    worker.on("exit", (code) => {
+      if (worker[kTaskInfo]) {
+        worker[kTaskInfo].done(new Error(`Worker stopped with exit code ${code}`), null);
+        worker[kTaskInfo] = null;
+      }
     });
 
     this.workers.push(worker);

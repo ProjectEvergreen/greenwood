@@ -6,7 +6,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { parse, walk } from "css-tree";
+import { generate, parse, walk } from "css-tree";
 import { hashString } from "../../lib/hashing-utils.js";
 import {
   getResolvedHrefFromPathnameShortcut,
@@ -147,6 +147,10 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
         }
       } else if (type === "Atrule" && name !== "import") {
         optimizedCss += `@${name} `;
+      } else if (type === "AtrulePrelude" && this.atrule.name !== "import") {
+        optimizedCss += generate(node);
+
+        return walk.skip;
       } else if (type === "TypeSelector") {
         optimizedCss += name;
       } else if (type === "IdSelector") {
@@ -204,18 +208,8 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
           optimizedCss += " ";
         }
         optimizedCss += `${name}(`;
-      } else if (type === "Feature") {
-        optimizedCss += ` (${name}:`;
       } else if (type === "Parentheses" || type === "SupportsDeclaration") {
         optimizedCss += "(";
-      } else if (type === "MediaQuery") {
-        // https://github.com/csstree/csstree/issues/285#issuecomment-2350230333
-        const { mediaType, modifier } = node;
-        const type = mediaType !== null ? mediaType : "";
-        const operator =
-          mediaType && node.condition ? " and" : modifier !== null ? ` ${modifier}` : "";
-
-        optimizedCss += `${type}${operator}`;
       } else if (type === "Block") {
         optimizedCss += "{";
       } else if (type === "AttributeSelector") {
@@ -363,9 +357,6 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
             );
           }
           optimizedCss += "]";
-          break;
-        case "MediaQuery":
-          optimizedCss += ")";
           break;
         default:
           break;

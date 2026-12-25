@@ -36,7 +36,7 @@
 import { expect } from "chai";
 import fs from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import { getOutputTeardownFiles } from "../../../../../test/utils.js";
+import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 
 // https://github.com/ProjectEvergreen/greenwood/issues/1721
@@ -44,8 +44,9 @@ describe("Build Greenwood With: ", function () {
   const LABEL = "Import Attributes Polyfill Edge Cases Configuration and Bundling";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL(".", import.meta.url);
-  const mainHash = "CSiWS0jA";
-  const dynamicHash = "EnFwlQ5z";
+  let bundleFiles;
+  let mainBundle;
+  let dynamicBundle;
   let runner;
 
   before(function () {
@@ -59,6 +60,16 @@ describe("Build Greenwood With: ", function () {
     before(async function () {
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
+
+      const { publicDir } = this.context;
+
+      bundleFiles = await Array.fromAsync(fs.glob("{main,dynamic}.*.js", { cwd: publicDir }));
+      mainBundle = bundleFiles.find((file) => file.startsWith("main."));
+      dynamicBundle = bundleFiles.find((file) => file.startsWith("dynamic."));
+    });
+
+    it("should emit exactly one main bundle and one dynamic chunk", function () {
+      expect(bundleFiles).to.have.members([mainBundle, dynamicBundle]);
     });
 
     describe("Bundled output for the tricky JavaScript file (main.js)", function () {
@@ -66,7 +77,7 @@ describe("Build Greenwood With: ", function () {
       let stripped;
 
       before(async function () {
-        contents = await fs.readFile(new URL(`./public/main.${mainHash}.js`, outputUrl), "utf-8");
+        contents = await fs.readFile(new URL(mainBundle, this.context.publicDir), "utf-8");
         stripped = contents.replace(/ /g, "");
       });
 
@@ -114,7 +125,8 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should rewrite the dynamic import to its own hashed chunk", function (done) {
-        expect(contents).to.contain(`import("./dynamic.${dynamicHash}.js")`);
+        expect(dynamicBundle).to.match(new RegExp(`^dynamic\\.${HASH_REGEX}\\.js$`));
+        expect(contents).to.contain(`import("./${dynamicBundle}")`);
 
         done();
       });
@@ -124,10 +136,7 @@ describe("Build Greenwood With: ", function () {
       let contents;
 
       before(async function () {
-        contents = await fs.readFile(
-          new URL(`./public/dynamic.${dynamicHash}.js`, outputUrl),
-          "utf-8",
-        );
+        contents = await fs.readFile(new URL(dynamicBundle, this.context.publicDir), "utf-8");
       });
 
       it("should export the CSS as a constructable stylesheet", function (done) {
@@ -150,7 +159,8 @@ describe("Build Greenwood With: ", function () {
         const scripts = Array.from(dom.window.document.querySelectorAll("script[src]"));
 
         expect(scripts.length).to.equal(1);
-        expect(scripts[0].getAttribute("src")).to.equal(`/main.${mainHash}.js`);
+        expect(mainBundle).to.match(new RegExp(`^main\\.${HASH_REGEX}\\.js$`));
+        expect(scripts[0].getAttribute("src")).to.equal(`/${mainBundle}`);
 
         done();
       });

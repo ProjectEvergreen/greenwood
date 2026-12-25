@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-import-text",
-  "version": "0.35.1",
+  "version": "0.36.0-alpha.0",
   "description": "A Greenwood plugin to use ESM (import) syntax to load any file content as a string.",
   "repository": {
     "type": "git",
@@ -38,10 +38,11 @@
     "@greenwood/cli": "^0.35.0"
   },
   "dependencies": {
-    "node-html-parser": "^7.0.1"
+    "node-html-parser": "^9.0.23"
   },
   "devDependencies": {
-    "@greenwood/cli": "^0.35.1",
-    "@spectrum-web-components/styles": "^1.0.1"
+    "@greenwood/cli": "workspace:*",
+    "@spectrum-web-components/styles": "^1.0.1",
+    "wc-compiler": "~0.24.0"
   }
 }

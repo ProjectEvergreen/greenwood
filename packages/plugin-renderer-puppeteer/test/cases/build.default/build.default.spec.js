@@ -20,6 +20,8 @@
  * User Workspace
  *  src/
  *   components/
+ *     app-card.js
+ *     app-container.js
  *     header.js
  *   pages/
  *     index.html
@@ -75,12 +77,30 @@ describe("Build Greenwood With: ", function () {
           expect(title).to.be.equal("My App");
         });
 
-        it("should have one <style> tag in the <head> from puppeteer", function () {
-          const styleTag = dom.window.document.querySelectorAll("head style");
+        it("should keep the unresolved body style and the app-header placeholder", function () {
+          const styles = dom.window.document.querySelectorAll("head > style:not([scope])");
 
           expect(raw).to.contain("<!-- Shady DOM styles for app-header -->");
-          expect(styleTag.length).to.be.equal(1);
-          expect(styleTag[0].textContent).to.contain("body[unresolved]");
+          expect(styles.length).to.equal(1);
+          expect(styles[0].textContent).to.contain("body[unresolved]");
+        });
+
+        // https://github.com/ProjectEvergreen/greenwood/issues/1891
+        it("should keep the scoped style with CSS rules and its placeholder comment", function () {
+          const styles = dom.window.document.querySelectorAll('head > style[scope="app-card"]');
+
+          expect(raw).to.contain("<!-- Shady DOM styles for app-card -->");
+          expect(styles.length).to.equal(1);
+          expect(styles[0].textContent).to.equal("h2.app-card{color:red}");
+        });
+
+        it("should remove the scoped style with no CSS rules and its placeholder comment", function () {
+          const styles = dom.window.document.querySelectorAll(
+            'head > style[scope="app-container"]',
+          );
+
+          expect(raw).to.not.contain("<!-- Shady DOM styles for app-container -->");
+          expect(styles.length).to.equal(0);
         });
       });
 
@@ -151,6 +171,15 @@ describe("Build Greenwood With: ", function () {
         expect(appHeader.length).to.equal(1);
         expect(header.length).to.equal(1);
         expect(header[0].textContent.trim()).to.equal("This is the header component.");
+      });
+
+      it("should prerender the container and its slotted card", function () {
+        const container = dom.window.document.querySelectorAll("body app-container div.container");
+        const heading = dom.window.document.querySelectorAll("body app-container app-card h2");
+
+        expect(container.length).to.equal(1);
+        expect(heading.length).to.equal(1);
+        expect(heading[0].textContent).to.equal("This is the card component.");
       });
     });
 
