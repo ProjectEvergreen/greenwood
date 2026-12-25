@@ -15,6 +15,12 @@
  * src/
  *   pages/
  *     api/
+ *       isolation/
+ *         commented.js
+ *         disabled.js
+ *         no-semicolon.js
+ *         semicolon.js
+ *         typed.ts
  *       nested/
  *         endpoint.js
  *       fragment.js (isolation mode)
@@ -256,6 +262,36 @@ describe("Serve Greenwood With: ", function () {
       it("should return the expected response message", function (done) {
         expect(body).to.equal("I am a nested API route!");
         done();
+      });
+    });
+
+    // each route returns how many times its module instance has been called
+    // https://github.com/ProjectEvergreen/greenwood/issues/1986
+    describe("Serve command with API specific behaviors for detecting the isolation export", function () {
+      async function getCounts(name) {
+        const url = `${hostname}/api/isolation/${name}`;
+
+        return [await (await fetch(url)).text(), await (await fetch(url)).text()];
+      }
+
+      it("should isolate a route with a semicolon after the export", async function () {
+        expect(await getCounts("semicolon")).to.deep.equal(["1", "1"]);
+      });
+
+      it("should isolate a route without a semicolon after the export", async function () {
+        expect(await getCounts("no-semicolon")).to.deep.equal(["1", "1"]);
+      });
+
+      it("should isolate a TypeScript route with a type annotation on the export", async function () {
+        expect(await getCounts("typed")).to.deep.equal(["1", "1"]);
+      });
+
+      it("should not isolate a route with the export commented out", async function () {
+        expect(await getCounts("commented")).to.deep.equal(["1", "2"]);
+      });
+
+      it("should not isolate a route that exports false", async function () {
+        expect(await getCounts("disabled")).to.deep.equal(["1", "2"]);
       });
     });
   });

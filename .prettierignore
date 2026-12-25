@@ -9,5 +9,6 @@ packages/cli/test/cases/develop.config.polyfills-import-attributes-edge-cases/sr
 packages/cli/test/cases/build.config.polyfills-import-attributes-edge-cases/src/main.js
 packages/cli/test/cases/develop.plugins.context/fixtures/my-layouts/app.html
 packages/cli/test/cases/**/wasm_hello_world.js
+packages/cli/test/cases/serve.default.api/src/pages/api/isolation/no-semicolon.js
 /.nx/workspace-data
 pnpm-lock.yaml
