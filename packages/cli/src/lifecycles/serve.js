@@ -5,6 +5,7 @@ import Koa from "koa";
 import { koaBody } from "koa-body";
 import {
   checkResourceExists,
+  interceptInlineResources,
   mergeResponse,
   transformKoaRequestIntoStandardRequest,
   requestAsObject,
@@ -186,11 +187,11 @@ async function getDevServer(compilation) {
     await next();
   });
 
-  // support prerendering of pages during development
+  // support prerendering of pages and resource plugins for inline tags during development
   // Browser-based custom renderers (like Puppeteer) currently only support build-time prerendering.
   app.use(async (ctx, next) => {
     if (
-      renderer?.executeModuleUrl &&
+      process.env.__GWD_COMMAND__ === "develop" &&
       ctx.status >= 200 &&
       ctx.status < 300 &&
       ctx.response.is("html")
@@ -204,14 +205,26 @@ async function getDevServer(compilation) {
           ? compilationCopy.graph.find((page) => page.isSPA)
           : undefined);
 
-      if (page && shouldPrerender(page, compilationCopy.config)) {
+      if (page) {
         try {
-          const html = await new Response(ctx.body).text();
-          const params = page.segment
-            ? getParamsFromSegment(compilationCopy, page.segment, url.pathname)
-            : undefined;
+          const source = await new Response(ctx.body).text();
+          let html = source;
 
-          ctx.body = await executePageScripts(compilationCopy, renderer, null, page, html, params);
+          if (renderer?.executeModuleUrl && shouldPrerender(page, compilationCopy.config)) {
+            const params = page.segment
+              ? getParamsFromSegment(compilationCopy, page.segment, url.pathname)
+              : undefined;
+
+            html = await executePageScripts(compilationCopy, renderer, null, page, source, params);
+          }
+
+          ctx.body = await interceptInlineResources(
+            html,
+            source,
+            page,
+            compilationCopy,
+            resourcePlugins,
+          );
         } catch (error) {
           ctx.status = 500;
           ctx.body = "Error prerendering page. Check the terminal for details.";
