@@ -16,7 +16,7 @@ jobs:
 
     steps:
       - name: Download benchmark report artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: benchmark-report
           run-id: ${{ github.event.workflow_run.id }}
@@ -24,7 +24,7 @@ jobs:
           path: benchmark-artifact
 
       - name: Post or update PR comment
-        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require("node:fs");
