@@ -33,6 +33,10 @@ const PACKAGE_MANAGERS = [
     value: "yarn",
   },
   {
+    name: "Bun",
+    value: "bun",
+  },
+  {
     name: "Deno",
     value: "deno",
   },

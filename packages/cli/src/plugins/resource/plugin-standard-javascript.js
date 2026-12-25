@@ -36,7 +36,9 @@ class StandardJavaScriptResource {
     return (
       (polyfills?.importAttributes || []).length > 0 &&
       url.protocol === "file:" &&
-      response.headers.get("Content-Type").indexOf(this.contentType) >= 0
+      // Bun can omit Content-Type on a Response with a string body.
+      // https://github.com/ProjectEvergreen/greenwood/discussions/1980
+      response.headers.get("Content-Type")?.indexOf(this.contentType) >= 0
     );
   }
 

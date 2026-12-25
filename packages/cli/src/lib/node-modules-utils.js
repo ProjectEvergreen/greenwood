@@ -4,8 +4,9 @@ import {
   resourcePathToFileUrl,
 } from "./resource-utils.js";
 import fs from "node:fs/promises";
-import { realpathSync } from "node:fs";
-import { findPackageJSON } from "node:module";
+import { existsSync, realpathSync } from "node:fs";
+import module from "node:module";
+import { join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { parseHtml, createHtmlElement, setHtmlText } from "./html-utils.js";
 import {
@@ -144,7 +145,17 @@ async function getPackageExports(packageJson, resolvedRoot, diagnostics, depende
 // Find a package's real directory from its manifest, including packages with no module entry point.
 // The caller supplies the URL of the project or module that owns the dependency.
 function getPackageRoot(specifier, parent) {
-  const packageJsonPath = findPackageJSON(specifier, new URL(parent));
+  // Bun lacks findPackageJSON. Search the caller's module paths directly so a
+  // package need not export its manifest or have a JavaScript entry point.
+  // https://github.com/ProjectEvergreen/greenwood/discussions/1980
+  const base = new URL(parent);
+  const packageJsonPath = module.findPackageJSON
+    ? module.findPackageJSON(specifier, base)
+    : module
+        .createRequire(base)
+        .resolve.paths(specifier)
+        ?.map((directory) => join(directory, specifier, "package.json"))
+        .find((manifest) => existsSync(manifest));
 
   if (!packageJsonPath) {
     throw new Error(`Unable to locate package.json for ${specifier}`);

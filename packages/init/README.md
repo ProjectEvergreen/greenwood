@@ -34,7 +34,7 @@ Options:
   --name <name>           Name and directory location to scaffold your application with
   --ts [choice]           Optionally configure your project with TypeScript (choices: "yes", "no")
   -i, --install <choice>  Install dependencies with the package manager of your choice (choices: "npm", "pnpm",
-                          "yarn", "no")
+                          "yarn", "bun", "deno", "no")
   -h, --help              display help for command
 ```
 
@@ -43,3 +43,13 @@ For example, to automatically create and name a project using TypeScript and PNP
 ```sh
 $ npx @greenwood/init@latest --name my-app --ts --install pnpm
 ```
+
+To scaffold and install a project with Bun 1.5.0 or newer, select Bun at the install prompt or use `--install bun`.
+
+```sh
+$ bunx --bun @greenwood/init@latest --name my-app --install bun --ts no
+$ cd my-app
+$ bun run dev
+```
+
+Use `--ts yes` for the TypeScript template. The generated Greenwood scripts use `bun --bun` so they run under Bun even when Node.js is installed.
