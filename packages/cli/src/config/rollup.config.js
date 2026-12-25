@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   checkResourceExists,
   fileUrlToModulePath,
@@ -25,6 +26,16 @@ const NODE_BUILTINS = new Set(builtinModules);
 // and so we should not try and resolve / bundle them
 function isRollupVirtualModule(id) {
   return id?.startsWith("\x00") ?? false;
+}
+
+// Convert a Rollup module ID (a filesystem path, with optional query string) back to a file URL.
+function modulePathToFileUrl(id) {
+  const [pathname, ...params] = id.split("?");
+  const url = pathToFileURL(pathname);
+
+  url.search = params.join("?");
+
+  return url;
 }
 
 function prefixNodeBuiltins() {
@@ -73,14 +84,22 @@ function greenwoodResourceLoader(compilation, browser = false) {
         return this.resolve(fileUrlToModulePath(id), importer, { ...options, skipSelf: true });
       }
 
+      // Let Rollup resolve entry points that have no importing module.
+      if (!importer) {
+        return null;
+      }
+
       const { userWorkspace, scratchDir } = compilation.context;
-      const importerUrl = new URL(`file://${importer ?? ""}`);
-      const isUserWorkspaceImporter = importerUrl?.pathname?.startsWith(userWorkspace.pathname);
-      const isScratchDirImporter = importerUrl?.pathname?.startsWith(scratchDir.pathname);
+      const importerUrl = modulePathToFileUrl(importer);
+      const importerPath = normalizePathnameForWindows(importerUrl);
+      const isUserWorkspaceImporter = importerPath.startsWith(
+        normalizePathnameForWindows(userWorkspace),
+      );
+      const isScratchDirImporter = importerPath.startsWith(normalizePathnameForWindows(scratchDir));
 
       // Rollup's Node resolver still rejects #/ aliases.
       // Resolve this syntax with our Node-compatible resolver, then let Rollup load and bundle the resulting file.
-      if (id.startsWith("#/") && importer) {
+      if (id.startsWith("#/")) {
         return this.resolve(fileUrlToModulePath(resolve(id, importerUrl)), importer, {
           ...options,
           skipSelf: true,
@@ -121,7 +140,7 @@ function greenwoodResourceLoader(compilation, browser = false) {
         return null;
       }
 
-      let idUrl = new URL(`file://${id}`);
+      let idUrl = modulePathToFileUrl(id);
       const { pathname } = idUrl;
       const extension = pathname.split(".").pop();
       const headers = {
@@ -191,8 +210,7 @@ function greenwoodSyncPageResourceBundlesPlugin(compilation) {
         for (const bundle in bundles) {
           const facadeModuleId = (bundles[bundle].facadeModuleId || "").replace(/\\/g, "/");
 
-          // handle spaces in filenames when syncing bundles back to resources
-          if (resourceKey.replace(/%20/g, " ") === facadeModuleId) {
+          if (resourceKey === facadeModuleId) {
             const { fileName } = bundles[bundle];
             const { contents } = resource;
             const outputPath = new URL(`./${fileName}`, outputDir);
@@ -333,7 +351,7 @@ function greenwoodImportMetaUrl(compilation) {
         });
       const idAssetName = path.basename(id);
       const normalizedId = id.replace(/\\\\/g, "/").replace(/\\/g, "/"); // windows shenanigans...
-      let idUrl = new URL(`file://${id}`);
+      let idUrl = modulePathToFileUrl(id);
       const headers = {
         Accept: "text/javascript",
       };
@@ -391,12 +409,10 @@ function greenwoodImportMetaUrl(compilation) {
       walk.simple(ast, {
         NewExpression(node) {
           if (isNewUrlImportMetaUrl(node)) {
-            const absoluteScriptDir = path.dirname(id);
             const relativeAssetPath = getMetaImportPath(node);
-            const absoluteAssetPath = path.resolve(absoluteScriptDir, relativeAssetPath);
 
             assetUrls.push({
-              url: new URL(`file://${absoluteAssetPath}`),
+              url: new URL(relativeAssetPath, modulePathToFileUrl(id)),
               relativeAssetPath,
             });
           }
@@ -646,8 +662,7 @@ function greenwoodSyncImportAttributes(compilation) {
           if (externalizedResources.includes(ext)) {
             const hash = fileName.split(".")[fileName.split(".").length - 2];
 
-            // https://github.com/ProjectEvergreen/greenwood/issues/1679
-            if (fileName.replace(`.${hash}`, "").replace(/_20/g, "%20") === asset) {
+            if (fileName.replace(`.${hash}`, "") === asset) {
               unbundledAssetsRefMapper[asset].importers.forEach((importer, idx) => {
                 let contents = fs.readFileSync(
                   new URL(`./${importer}`, compilation.context.outputDir),
@@ -722,7 +737,7 @@ const getRollupConfigForBrowserScripts = async (compilation) => {
   const { outputDir } = compilation.context;
   const input = [...compilation.resources.values()]
     .filter((resource) => resource.type === "script")
-    .map((resource) => normalizePathnameForWindows(resource.sourcePathURL).replace(/%20/g, " "));
+    .map((resource) => normalizePathnameForWindows(resource.sourcePathURL));
   const minify = compilation.config.optimization !== "none" ? [terser()] : [];
   const customRollupPlugins = compilation.config.plugins
     .filter((plugin) => {
