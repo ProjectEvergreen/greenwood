@@ -474,6 +474,20 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
+    // https://github.com/ProjectEvergreen/greenwood/issues/1951
+    describe("Serve command with a dev proxy path outside of the basePath", function () {
+      let response = {};
+
+      before(async function () {
+        response = await fetch(`${hostname}/posts?id=7`);
+      });
+
+      it("should not proxy the request", function (done) {
+        expect(response.status).to.equal(404);
+        done();
+      });
+    });
+
     describe("Serve command with API specific behaviors", function () {
       const name = "Greenwood";
       let response = {};
