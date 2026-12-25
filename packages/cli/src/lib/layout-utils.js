@@ -310,7 +310,7 @@ async function mergeContentIntoLayout(
 async function getPageLayout(pageContents, compilation, matchingRoute, params = undefined) {
   const { context } = compilation;
   const { layoutsDir } = context;
-  const { layout, pageHref } = matchingRoute;
+  const { layout, pageHref, route } = matchingRoute;
   const customPluginDefaultPageLayouts = await getCustomPageLayoutsFromPlugins(compilation, "page");
   const customPluginPageLayouts = await getCustomPageLayoutsFromPlugins(compilation, layout);
   const hasCustomStaticLayout = await checkResourceExists(new URL(`./${layout}.html`, layoutsDir));
@@ -321,6 +321,19 @@ async function getPageLayout(pageContents, compilation, matchingRoute, params = 
   const hasPageLayout = await checkResourceExists(new URL("./page.html", layoutsDir));
 
   let layoutContents;
+
+  if (
+    layout &&
+    layout !== "page" &&
+    customPluginPageLayouts.length === 0 &&
+    !hasCustomStaticLayout &&
+    !hasCustomDynamicLayout &&
+    !hasCustomDynamicTypeScriptLayout
+  ) {
+    console.warn(
+      `Layout warning: layout "${layout}" for route ${route} could not be found and will be ignored.`,
+    );
+  }
 
   if (layout && (customPluginPageLayouts.length > 0 || hasCustomStaticLayout)) {
     // has a custom layout from markdown frontmatter or context plugin

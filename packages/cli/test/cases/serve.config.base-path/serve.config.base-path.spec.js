@@ -30,6 +30,8 @@
  *     logo.png
  *   components/
  *     card.js
+ *   layouts/
+ *     test.html
  *   pages/
  *     api/
  *       greeting.js
