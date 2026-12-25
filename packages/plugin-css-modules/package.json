@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-css-modules",
-  "version": "0.35.2",
+  "version": "0.36.0-alpha.0",
   "description": "A Greenwood plugin for authoring CSS Modules",
   "repository": {
     "type": "git",
@@ -41,9 +41,9 @@
     "acorn": "^8.14.0",
     "acorn-walk": "^8.3.4",
     "css-tree": "^3.0.0",
-    "node-html-parser": "^7.0.1"
+    "node-html-parser": "^9.0.23"
   },
   "devDependencies": {
-    "@greenwood/cli": "^0.35.2"
+    "@greenwood/cli": "workspace:*"
   }
 }

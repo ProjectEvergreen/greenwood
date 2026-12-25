@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-import-jsx",
-  "version": "0.35.2",
+  "version": "0.36.0-alpha.0",
   "description": "A Greenwood plugin to write JSX rendering Web Components compatible with WCC.",
   "repository": {
     "type": "git",
@@ -40,10 +40,10 @@
   },
   "dependencies": {
     "astring": "^1.9.0",
-    "node-html-parser": "^7.0.1",
+    "node-html-parser": "^9.0.23",
     "wc-compiler": "~0.24.0"
   },
   "devDependencies": {
-    "@greenwood/cli": "^0.35.2"
+    "@greenwood/cli": "workspace:*"
   }
 }

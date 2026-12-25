@@ -1,11 +1,10 @@
 /*
  * Use Case
- * Run Greenwood build command for a dynamic route whose getStaticPaths returns a
- * non-ASCII slug, and whose getBody echoes the slug param back into the page.
+ * Run Greenwood build for a dynamic route whose getStaticPaths returns slugs
+ * containing non-ASCII characters, a literal percent sign and a URL delimiter.
  *
  * User Result
- * Should generate a static page whose params are decoded (café), not percent-encoded (caf%C3%A9),
- * and a static page for a slug containing a literal "%" (100%) without crashing the build.
+ * Should preserve each slug in the output directory name and the rendered page.
  *
  * User Command
  * greenwood build
@@ -25,8 +24,9 @@ import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 
 // https://github.com/ProjectEvergreen/greenwood/issues/1713
+// https://github.com/ProjectEvergreen/greenwood/issues/1919
 describe("Build Greenwood With: ", function () {
-  const LABEL = "Dynamic Route with getStaticPaths returning a non-ASCII (percent-encodable) slug";
+  const LABEL = "Dynamic Route with getStaticPaths returning slugs that require URL encoding";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
   let runner;
@@ -88,6 +88,47 @@ describe("Build Greenwood With: ", function () {
 
         expect(headings.length).to.equal(1);
         expect(headings[0].textContent).to.equal("100%");
+      });
+    });
+
+    describe("A static page generated for a plain slug", function () {
+      let dom;
+
+      before(async function () {
+        const html = await fs.readFile(
+          new URL("./public/plain/index.html", import.meta.url),
+          "utf-8",
+        );
+        dom = new JSDOM(html);
+      });
+
+      it("should render the slug param in the page body", function () {
+        const headings = dom.window.document.querySelectorAll("body > h2");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("plain");
+      });
+    });
+
+    describe("A static page generated for a slug containing a '#'", function () {
+      let dom;
+      let html;
+
+      before(async function () {
+        // c%23 decodes to a literal "c#" directory on disk
+        html = await fs.readFile(new URL("./public/c%23/index.html", import.meta.url), "utf-8");
+        dom = new JSDOM(html);
+      });
+
+      it("should generate the page at the literal slug directory without crashing the build", function () {
+        expect(html.length).to.be.greaterThan(0);
+      });
+
+      it("should render the full slug param in the page body", function () {
+        const headings = dom.window.document.querySelectorAll("body > h2");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("c#");
       });
     });
   });

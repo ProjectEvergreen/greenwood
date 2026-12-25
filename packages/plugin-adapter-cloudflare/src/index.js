@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getDynamicPages } from "@greenwood/cli/src/lib/graph-utils.js";
+import { getSegmentGroupName } from "@greenwood/cli/src/lib/url-utils.js";
 import { resolveWranglerConfig } from "./wrangler-config.js";
 
 const ISOLATION_BINDING = "GREENWOOD_ISOLATION";
@@ -10,11 +11,12 @@ const ISOLATED_ENTRY = "__greenwood-route-worker.js";
 function generateWorker(routes, basePath, assetsBinding) {
   const hasIsolation = routes.some((route) => route.isolation);
   const entries = routes.map(
-    ({ pathname, specifier, type, isolation }) => `  {
+    ({ pathname, specifier, type, isolation, segment }) => `  {
     pattern: new URLPattern({ pathname: ${JSON.stringify(pathname)} }),
     load: () => import(${JSON.stringify(specifier)}),
     type: ${JSON.stringify(type)},
     isolation: ${isolation},
+    segment: ${JSON.stringify(segment)},
   },`,
   );
 
@@ -100,7 +102,9 @@ export default {
       const match = route.pattern.exec({ pathname });
 
       if (match) {
-        const params = match.pathname.groups;
+        const params = route.segment
+          ? { [route.segment.key]: match.pathname.groups[route.segment.group] }
+          : match.pathname.groups;
 
 ${
   hasIsolation
@@ -122,6 +126,28 @@ ${
 
     if (pathname === apiPrefix || pathname.startsWith(apiPrefix + '/')) {
       return new Response('Not Found', { status: 404 });
+    }
+
+    const basePath = ${JSON.stringify(basePath)};
+
+    if (basePath && (url.pathname === basePath || url.pathname.startsWith(basePath + '/'))) {
+      url.pathname = url.pathname.slice(basePath.length) || '/';
+
+      const response = await env[${JSON.stringify(assetsBinding)}].fetch(new Request(url, request));
+      const location = response.headers.get('Location');
+
+      if (!location?.startsWith('/')) {
+        return response;
+      }
+
+      const headers = new Headers(response.headers);
+      headers.set('Location', basePath + location);
+
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
     }
 
     return env[${JSON.stringify(assetsBinding)}].fetch(request);
@@ -264,6 +290,9 @@ async function cloudflareAdapter(compilation, options) {
       specifier: `./${relativeModulePath}`,
       type,
       isolation,
+      segment: entry.segment
+        ? { key: entry.segment.key, group: getSegmentGroupName(entry.segment.key) }
+        : null,
     });
   }
 

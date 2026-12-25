@@ -235,14 +235,17 @@ class StandardHtmlResource {
             const optimizedFilePath = `${basePath}/${optimizedFileName}`;
 
             tag.setAttribute("href", optimizedFilePath);
-            root.querySelector("head")?.prepend(
-              createHtmlElement("link", {
-                rel: "preload",
-                href: optimizedFilePath,
-                as: "style",
-                crossorigin: "anonymous",
-              }),
-            );
+
+            if (!tag.closest("noscript")) {
+              root.querySelector("head")?.prepend(
+                createHtmlElement("link", {
+                  rel: "preload",
+                  href: optimizedFilePath,
+                  as: "style",
+                  crossorigin: "anonymous",
+                }),
+              );
+            }
           } else {
             tag.replaceWith(createHtmlElement("style", {}, optimizedFileContents));
           }

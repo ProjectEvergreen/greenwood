@@ -75,7 +75,8 @@ async function executeRouteModule({
           const initParams = {
             ...params,
             ...staticPaths.find(
-              (staticPath) => staticPath.params[page.segment.key] === params[page.segment.key],
+              (staticPath) =>
+                String(staticPath.params[page.segment.key]) === params[page.segment.key],
             ),
           };
 

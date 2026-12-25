@@ -87,7 +87,11 @@ class ContentAsDataResource {
   async shouldIntercept(url, request, response) {
     const { activeContent } = this.compilation.config;
 
-    return activeContent && response.headers.get("Content-Type")?.indexOf(this.contentType[0]) >= 0;
+    return (
+      activeContent &&
+      response.headers.get("Content-Type")?.indexOf(this.contentType[0]) >= 0 &&
+      !!getMatchingPageByRoute(this.compilation, url.pathname)
+    );
   }
 
   async intercept(url, request, response) {

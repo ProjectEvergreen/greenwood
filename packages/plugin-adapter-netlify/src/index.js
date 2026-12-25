@@ -4,16 +4,20 @@ import {
   normalizePathnameForWindows,
 } from "@greenwood/cli/src/lib/resource-utils.js";
 import { getDynamicPages } from "@greenwood/cli/src/lib/graph-utils.js";
+import {
+  getDynamicSegmentsFromRoute,
+  getSegmentGroupName,
+} from "@greenwood/cli/src/lib/url-utils.js";
 import { zip } from "zip-a-folder";
 
 // https://docs.netlify.com/functions/create/?fn-language=js
 function generateOutputFormat(id, type, segmentKey, route = "") {
   const handlerAlias = "$handler";
-  const routePattern = route.replace(new RegExp(`\\[${segmentKey}\\]`, "g"), `:${segmentKey}`);
+  const routePattern = getDynamicSegmentsFromRoute({ route }).dynamicRoute;
   const extractParams = segmentKey
     ? `const pattern = new URLPattern({ pathname: '${routePattern}' });
       const match = pattern.exec(new URL(rawUrl));
-      const params = match ? { ${segmentKey}: match.pathname.groups.${segmentKey} } : {};`
+      const params = match ? { ${JSON.stringify(segmentKey)}: match.pathname.groups.${getSegmentGroupName(segmentKey)} } : {};`
     : "const params = {}";
   return `
     import { handler as ${handlerAlias} } from './${id}.js';
@@ -142,8 +146,10 @@ async function netlifyAdapter(compilation) {
       projectDirectory,
     );
 
+    const group = segment && getSegmentGroupName(segment.key);
+
     redirects += segment
-      ? `${basePath}${segment.pathname.replace(`/:${segment.key}/`, `/:${segment.key}`)} /.netlify/functions/${id} 200
+      ? `${basePath}${segment.pathname.replace(`/:${group}/`, `/:${group}`)} /.netlify/functions/${id} 200
 `
       : `${route} /.netlify/functions/${id} 200
 `;
