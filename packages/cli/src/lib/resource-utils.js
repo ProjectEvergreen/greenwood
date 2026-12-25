@@ -5,7 +5,8 @@ import {
   getResolvedHrefFromPathnameShortcut,
   isPackageResourcePath,
 } from "./node-modules-utils.js";
-import { getMatchingPageByRoute } from "../lib/graph-utils.js";
+import { getMatchingPageByRoute, isStaticPage } from "../lib/graph-utils.js";
+import { parseHtml, setHtmlText } from "./html-utils.js";
 import { parse } from "node-html-parser";
 import { asyncMap } from "./async-utils.js";
 
@@ -91,7 +92,11 @@ async function modelResource(
     const scratchFileName = hashString(contents);
 
     sourcePathURL = new URL(`./${scratchFileName}.${extension}`, scratchDir);
-    await fs.writeFile(sourcePathURL, contents);
+
+    // scratch names are content-hashed, so an existing file is already correct
+    if (!(await checkResourceExists(sourcePathURL))) {
+      await fs.writeFile(sourcePathURL, contents);
+    }
   }
 
   return {
@@ -309,6 +314,82 @@ async function trackResourcesForRoute(html, compilation, route) {
   return resources;
 }
 
+// Run the contents of an inline <style> or <script> through the same plugin hooks as a linked file.
+async function interceptInlineResource(type, contents, context, plugins) {
+  const contentType = type === "style" ? "text/css" : "text/javascript";
+  const { sourcePathURL: url } = await modelResource(context, type, undefined, contents);
+  const headers = new Headers({ "Content-Type": contentType, Accept: contentType });
+  const request = new Request(url, { headers });
+  let response = new Response(contents, { headers });
+
+  for (const [condition, hook] of [
+    ["shouldServe", "serve"],
+    ["shouldPreIntercept", "preIntercept"],
+    ["shouldIntercept", "intercept"],
+  ]) {
+    for (const plugin of plugins) {
+      if (plugin[condition] && (await plugin[condition](url, request, response.clone()))) {
+        const merged = mergeResponse(
+          response.clone(),
+          await plugin[hook](url, request, response.clone()),
+        );
+
+        // some plugins turn CSS into a JavaScript module, which can't go in a <style> tag
+        if (type === "script" || merged.headers.get("Content-Type")?.includes(contentType)) {
+          response = merged;
+        }
+      }
+    }
+  }
+
+  return await response.text();
+}
+
+// Apply resource plugins to the inline <style> and <script> tags of a page in development.
+// `source` is the page before prerendering, since builds leave tags added by prerendering alone.
+async function interceptInlineResources(html, source, page, compilation, plugins) {
+  const root = parseHtml(html);
+  // builds only process the layouts of dynamic pages, not the content rendered for each request
+  const scope = isStaticPage(page, compilation.config) ? root : root.querySelector("head");
+  let hasChanges = false;
+
+  for (const tag of scope?.querySelectorAll("style, script") ?? []) {
+    const type = tag.localName;
+    const contents = tag.rawText;
+    const isSupported =
+      type === "style" ||
+      (!tag.getAttribute("src") &&
+        tag.getAttribute("data-gwd-opt") !== "none" &&
+        isPrerenderScript(tag));
+
+    if (!contents || !isSupported || !source.includes(contents)) {
+      continue;
+    }
+
+    try {
+      const intercepted = await interceptInlineResource(
+        type,
+        contents,
+        compilation.context,
+        plugins,
+      );
+
+      if (intercepted !== contents) {
+        // keep a closing tag inside of a string from ending the element early
+        setHtmlText(tag, intercepted.replace(new RegExp(`</(?=${type})`, "gi"), "<\\/"));
+        hasChanges = true;
+      }
+    } catch (error) {
+      console.error(
+        `Unable to process inline <${type}> for ${page.route}, serving it as is.`,
+        error,
+      );
+    }
+  }
+
+  return hasChanges ? root.toString() : html;
+}
+
 function isLocalLink(url = "") {
   return url !== "" && !url.startsWith("http") && !url.startsWith("//");
 }
@@ -430,6 +511,7 @@ export {
   responseAsObject,
   resolveForRelativeUrl,
   getScriptResources,
+  interceptInlineResources,
   isPrerenderScript,
   trackResourcesForRoute,
   transformKoaRequestIntoStandardRequest,

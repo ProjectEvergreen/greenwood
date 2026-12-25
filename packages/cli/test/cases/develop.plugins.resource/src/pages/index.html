@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+  <head>
+    <link rel="stylesheet" href="/styles/main.css" />
+    <style id="inline">
+      p::before {
+        content: "__MARK__";
+        background: url("../images/dot.svg");
+        fill: url("#gradient");
+      }
+    </style>
+    <style id="error">
+      p::after {
+        content: "__ERROR__";
+      }
+    </style>
+    <script type="module" src="/scripts/main.js"></script>
+    <script id="inline-module" type="module">
+      import { name } from "../scripts/main.js";
+      console.log("inline __MARK__", "__TAG__", name);
+    </script>
+    <script id="unoptimized" type="module" data-gwd-opt="none">
+      console.log("unoptimized __MARK__");
+    </script>
+    <script type="application/json">
+      { "name": "__MARK__" }
+    </script>
+    <script type="speculationrules">
+      { "prefetch": [{ "urls": ["/__MARK__/"] }] }
+    </script>
+  </head>
+  <body>
+    <p>Inline</p>
+    <script id="inline-classic">
+      console.log("classic __MARK__");
+    </script>
+  </body>
+</html>
