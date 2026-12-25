@@ -2,6 +2,7 @@ import { checkResourceExists } from "../lib/resource-utils.js";
 import { generateGraph } from "./graph.js";
 import { initContext } from "./context.js";
 import { readAndMergeConfig } from "./config.js";
+import { measurePhase } from "../lib/bench-utils.js";
 import fs from "node:fs/promises";
 
 const generateCompilation = async () => {
@@ -18,11 +19,11 @@ const generateCompilation = async () => {
   };
 
   console.info("Initializing project config");
-  compilation.config = await readAndMergeConfig();
+  compilation.config = await measurePhase("config", () => readAndMergeConfig());
 
   // determine whether to use default layout or user detected workspace
   console.info("Initializing project workspace contexts");
-  compilation.context = await initContext(compilation);
+  compilation.context = await measurePhase("context", () => initContext(compilation));
 
   const { scratchDir, outputDir } = compilation.context;
 
@@ -110,7 +111,7 @@ const generateCompilation = async () => {
   } else {
     // generate a graph of all pages / components to build
     console.info("Generating graph of workspace files...");
-    compilation = await generateGraph(compilation);
+    compilation = await measurePhase("graph", () => generateGraph(compilation));
 
     // https://stackoverflow.com/a/56150320/417806
     // TODO put reviver into a util?

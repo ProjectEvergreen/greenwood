@@ -27,6 +27,7 @@ import {
 import { executePageScripts } from "./prerender.js";
 import { WorkerPool } from "../lib/threadpool.js";
 import { getStaticRouteFromDynamicRoute, getOutputHrefForStaticPath } from "../lib/url-utils.js";
+import { measurePhase } from "../lib/bench-utils.js";
 
 async function interceptPage(url, request, plugins, body) {
   let response = new Response(body, {
@@ -506,14 +507,21 @@ const bundleCompilation = async (compilation) => {
 
   // order matters here - https://github.com/ProjectEvergreen/greenwood/issues/1517
   // need styles bundled first for usage with import attributes syncing in Rollup
-  await bundleStyleResources(compilation, optimizeResourcePlugins);
+  await measurePhase("bundle:styles", () =>
+    bundleStyleResources(compilation, optimizeResourcePlugins),
+  );
   // bundleSsrPages runs its own tracking for scripts and styles
-  await bundleSsrPages(compilation, optimizeResourcePlugins);
+  await measurePhase("bundle:ssr", () => bundleSsrPages(compilation, optimizeResourcePlugins));
   // then bundle everything else
-  await Promise.all([await bundleApiRoutes(compilation), await bundleScriptResources(compilation)]);
+  await Promise.all([
+    measurePhase("bundle:apis", () => bundleApiRoutes(compilation)),
+    measurePhase("bundle:scripts", () => bundleScriptResources(compilation)),
+  ]);
 
   console.info("optimizing static pages....");
-  await optimizeStaticPages(compilation, optimizeResourcePlugins);
+  await measurePhase("bundle:optimize", () =>
+    optimizeStaticPages(compilation, optimizeResourcePlugins),
+  );
   await cleanUpResources(compilation);
   await emitResources(compilation);
 };
