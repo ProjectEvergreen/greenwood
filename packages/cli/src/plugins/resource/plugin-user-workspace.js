@@ -13,6 +13,13 @@ class UserWorkspaceResource {
   }
 
   async shouldResolve(url) {
+    // For local development, we map HTTP requests to files in the workspace but
+    // during bundling, the file URL already identifies the resolved import.
+    // So we only need to resolve workspace files for HTTP requests, not file URLs.
+    if (url.protocol === "file:") {
+      return false;
+    }
+
     const { userWorkspace } = this.compilation.context;
     const { pathname } = url;
     const extension = pathname.split(".").pop();

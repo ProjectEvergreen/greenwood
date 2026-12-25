@@ -1,20 +1,23 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 import {
   checkResourceExists,
   normalizePathnameForWindows,
 } from "@greenwood/cli/src/lib/resource-utils.js";
 import { getDynamicPages } from "@greenwood/cli/src/lib/graph-utils.js";
+import {
+  getDynamicSegmentsFromRoute,
+  getSegmentGroupName,
+} from "@greenwood/cli/src/lib/url-utils.js";
 import { zip } from "zip-a-folder";
 
 // https://docs.netlify.com/functions/create/?fn-language=js
 function generateOutputFormat(id, type, segmentKey, route = "") {
   const handlerAlias = "$handler";
-  const routePattern = route.replace(new RegExp(`\\[${segmentKey}\\]`, "g"), `:${segmentKey}`);
+  const routePattern = getDynamicSegmentsFromRoute({ route }).dynamicRoute;
   const extractParams = segmentKey
     ? `const pattern = new URLPattern({ pathname: '${routePattern}' });
       const match = pattern.exec(new URL(rawUrl));
-      const params = match ? { ${segmentKey}: match.pathname.groups.${segmentKey} } : {};`
+      const params = match ? { ${JSON.stringify(segmentKey)}: match.pathname.groups.${getSegmentGroupName(segmentKey)} } : {};`
     : "const params = {}";
   return `
     import { handler as ${handlerAlias} } from './${id}.js';
@@ -143,8 +146,10 @@ async function netlifyAdapter(compilation) {
       projectDirectory,
     );
 
+    const group = segment && getSegmentGroupName(segment.key);
+
     redirects += segment
-      ? `${basePath}${segment.pathname.replace(`/:${segment.key}/`, `/:${segment.key}`)} /.netlify/functions/${id} 200
+      ? `${basePath}${segment.pathname.replace(`/:${group}/`, `/:${group}`)} /.netlify/functions/${id} 200
 `
       : `${route} /.netlify/functions/${id} 200
 `;
@@ -155,15 +160,24 @@ async function netlifyAdapter(compilation) {
     const { id, outputHref, route, segment } = apiRoutes.get(key);
     const outputRoot = new URL(`./api/${id}/`, adapterOutputScratchUrl);
     const { assets = [] } = value;
+    const handlerDir = new URL("./", outputHref);
 
     await setupOutputDirectory(id, outputRoot, outputType, segment?.key, route);
 
     await fs.cp(new URL(outputHref), new URL(`./${id}.js`, outputRoot), { recursive: true });
 
+    // preserve the paths of assets listed in the manifest relative to the API handler
+    // https://github.com/ProjectEvergreen/greenwood/issues/1975
     for (const asset of assets) {
-      const name = path.basename(asset);
+      const assetUrl = new URL(asset);
 
-      await fs.cp(new URL(asset), new URL(`./${name}`, outputRoot), { recursive: true });
+      // TODO: the manifest can retain source URLs when a route uses basePath or references multiple assets until this is fixed
+      // https://github.com/ProjectEvergreen/greenwood/issues/1973
+      if (assetUrl.href.startsWith(handlerDir.href)) {
+        const relativePath = assetUrl.href.slice(handlerDir.href.length);
+
+        await fs.cp(assetUrl, new URL(`./${relativePath}`, outputRoot), { recursive: true });
+      }
     }
 
     // NOTE: All functions must live at the top level

@@ -1,7 +1,10 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 import { checkResourceExists } from "@greenwood/cli/src/lib/resource-utils.js";
 import { getDynamicPages } from "@greenwood/cli/src/lib/graph-utils.js";
+import {
+  getDynamicSegmentsFromRoute,
+  getSegmentGroupName,
+} from "@greenwood/cli/src/lib/url-utils.js";
 
 const DEFAULT_RUNTIME = "nodejs24.x";
 
@@ -9,11 +12,11 @@ const DEFAULT_RUNTIME = "nodejs24.x";
 function generateOutputFormat(id, type, segmentKey, route = "") {
   const handlerAlias = "$handler";
   const path = type === "page" ? `${id}.route` : id;
-  const routePattern = route.replace(new RegExp(`\\[${segmentKey}\\]`, "g"), `:${segmentKey}`);
+  const routePattern = getDynamicSegmentsFromRoute({ route }).dynamicRoute;
   const extractParams = segmentKey
     ? `const pattern = new URLPattern({ pathname: '${routePattern}' });
       const match = pattern.exec(url);
-      const params = match ? { ${segmentKey}: match.pathname.groups.${segmentKey} } : {};`
+      const params = match ? { ${JSON.stringify(segmentKey)}: match.pathname.groups.${getSegmentGroupName(segmentKey)} } : {};`
     : "const params = {}";
 
   return `
@@ -130,7 +133,7 @@ async function vercelAdapter(compilation, options) {
       const basePath = route.replace(`[${key}]/`, "");
 
       dynamicRoutes.push({
-        src: `${basePath}(?<${key}>[^/]+)/`,
+        src: `${basePath}(?<${getSegmentGroupName(key)}>[^/]+)/`,
         dest: `${basePath}[${key}]`,
       });
     }
@@ -141,15 +144,24 @@ async function vercelAdapter(compilation, options) {
     const { id, outputHref, route, segment } = apiRoutes.get(key);
     const outputRoot = new URL(`.${route}.func/`, functionsOutputUrl);
     const { assets = [] } = value;
+    const handlerDir = new URL("./", outputHref);
 
     await setupFunctionBuildFolder(id, outputType, outputRoot, runtime, segment?.key, route);
 
     await fs.cp(new URL(outputHref), new URL(`./${id}.js`, outputRoot), { recursive: true });
 
+    // preserve the paths of assets listed in the manifest relative to the API handler
+    // https://github.com/ProjectEvergreen/greenwood/issues/1975
     for (const asset of assets) {
-      const name = path.basename(asset);
+      const assetUrl = new URL(asset);
 
-      await fs.cp(new URL(asset), new URL(`./${name}`, outputRoot), { recursive: true });
+      // TODO: the manifest can retain source URLs when a route uses basePath or references multiple assets until this is fixed
+      // https://github.com/ProjectEvergreen/greenwood/issues/1973
+      if (assetUrl.href.startsWith(handlerDir.href)) {
+        const relativePath = assetUrl.href.slice(handlerDir.href.length);
+
+        await fs.cp(assetUrl, new URL(`./${relativePath}`, outputRoot), { recursive: true });
+      }
     }
 
     if (segment) {
@@ -157,7 +169,7 @@ async function vercelAdapter(compilation, options) {
       const basePath = route.replace(`[${key}]`, "");
 
       dynamicRoutes.push({
-        src: `${basePath}(?<${key}>[^/]+)`,
+        src: `${basePath}(?<${getSegmentGroupName(key)}>[^/]+)`,
         dest: `${basePath}[${key}]`,
       });
     }
@@ -169,7 +181,7 @@ async function vercelAdapter(compilation, options) {
   };
 
   if (dynamicRoutes.length > 0) {
-    vercelConfig.routes = dynamicRoutes;
+    vercelConfig.routes = [{ handle: "filesystem" }, ...dynamicRoutes];
   }
 
   await fs.writeFile(new URL("./config.json", adapterOutputUrl), JSON.stringify(vercelConfig));

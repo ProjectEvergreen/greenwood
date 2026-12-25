@@ -28,6 +28,7 @@
  *         endpoint.js
  *       fragment.js
  *       greeting.js
+ *       hello.js
  *       search.js
  *       submit-form-data.js
  *       submit-json.js
@@ -40,7 +41,8 @@
  *     users.js
  *   services/
  *     artists.js
- *     greeting.js
+ *     message.js
+ *     message.txt
  */
 import { expect } from "chai";
 import fs from "node:fs/promises";
@@ -85,7 +87,7 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should output the expected number of serverless function output folders", function () {
-        expect(functionFolders.length).to.be.equal(12);
+        expect(functionFolders.length).to.be.equal(13);
       });
 
       it("should output the expected configuration file for the build output", function () {
@@ -180,6 +182,39 @@ describe("Build Greenwood With: ", function () {
         });
 
         expect(!!exists).to.equal(false);
+      });
+    });
+
+    describe("Hello API Route adapter", function () {
+      // https://github.com/ProjectEvergreen/greenwood/issues/1975
+      it("should preserve relative asset paths when packaging an API route", async function () {
+        const handler = (
+          await import(new URL("./api/hello.func/index.js", vercelFunctionsOutputUrl))
+        ).default;
+        const response = {
+          headers: new Headers(),
+        };
+
+        await handler(
+          {
+            url: `${hostname}/api/hello`,
+            method: "GET",
+          },
+          {
+            status: function (code) {
+              response.status = code;
+            },
+            send: function (body) {
+              response.body = body;
+            },
+            setHeader: function (key, value) {
+              response.headers.set(key, value);
+            },
+          },
+        );
+
+        expect(response.status).to.be.equal(200);
+        expect(response.body).to.be.equal("Hello from the file!");
       });
     });
 

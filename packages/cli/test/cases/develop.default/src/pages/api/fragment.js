@@ -9,8 +9,10 @@ export async function handler(request) {
   `,
     [new URL("../../components/card.js", import.meta.url)],
   );
+  const details =
+    '<dl><dt>Size<dd><select name="size"><option>S<option>M</select></dl><DIV>Mixed case</div>';
 
-  return new Response(html, {
+  return new Response(`${html}${details}`, {
     headers: new Headers({
       "Content-Type": "text/html",
     }),

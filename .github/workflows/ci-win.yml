@@ -11,9 +11,9 @@ jobs:
         node: [24, 26]
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: Use Node.js ${{ matrix.node }}
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ matrix.node }}
       # Temporary diagnostics as part of debugging https://github.com/ProjectEvergreen/greenwood/issues/1585
@@ -29,26 +29,28 @@ jobs:
           New-ItemProperty -Path $regKey -Name DumpFolder -Value $dumpDir -PropertyType ExpandString -Force | Out-Null
           New-ItemProperty -Path $regKey -Name DumpType -Value 1 -PropertyType DWord -Force | Out-Null
           New-ItemProperty -Path $regKey -Name DumpCount -Value 5 -PropertyType DWord -Force | Out-Null
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         name: Install pnpm
         with:
-          version: latest
+          cache: true
       - name: Installing project dependencies
+        env:
+          # We install Chrome manually in the next step.
+          PUPPETEER_SKIP_DOWNLOAD: "true"
         run: |
-          yarn install --frozen-lockfile --network-timeout 1000000
+          pnpm install --frozen-lockfile
       - name: Install Chrome from Puppeteer
-        # manually install chrome binary
         run: |
-          node ./node_modules/puppeteer/lib/puppeteer/node/cli.js browsers install chrome
+          pnpm exec puppeteer browsers install chrome
       - name: Test
         run: |
-          yarn test
+          pnpm run test
       - name: Build
         run: |
-          yarn clean && yarn build
+          pnpm run clean && pnpm run build
       - name: Upload Node crash dumps
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: node-crash-dumps-${{ matrix.node }}
           path: ${{ runner.temp }}/node-dumps/

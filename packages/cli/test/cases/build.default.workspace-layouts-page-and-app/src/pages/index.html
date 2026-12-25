@@ -4,8 +4,22 @@
     <title>Home Page</title>
     <script type="module" src="/scripts/shared.js"></script>
     <link rel="stylesheet" href="/styles/shared.css" />
+
+    <noscript>
+      <style>
+        .needs-js {
+          display: none;
+        }
+      </style>
+    </noscript>
+    <noscript>
+      <link rel="stylesheet" href="/styles/fonts.css" />
+    </noscript>
+    <noscript>
+      <meta http-equiv="refresh" content="0; url=/no-js/" />
+    </noscript>
   </head>
-  <body>
+  <body class="home-page" id="top">
     <h1>Default home page</h1>
   </body>
 </html>

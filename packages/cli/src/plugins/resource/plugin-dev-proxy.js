@@ -4,15 +4,22 @@
  *
  */
 
+function matchesProxyPath(pathname, basePath, key) {
+  const prefix = `${basePath}${key}`;
+
+  return pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
+}
+
 class DevProxyResource {
   constructor(compilation) {
     this.compilation = compilation;
   }
 
   async shouldServe(url) {
-    const proxies = this.compilation.config.devServer.proxy || {};
+    const { basePath, devServer } = this.compilation.config;
+    const proxies = devServer.proxy || {};
     const hasMatches = Object.entries(proxies).reduce((acc, entry) => {
-      return acc || url.pathname.indexOf(entry[0]) >= 0;
+      return acc || matchesProxyPath(url.pathname, basePath, entry[0]);
     }, false);
 
     return url.protocol.startsWith("http:") && hasMatches;
@@ -24,7 +31,7 @@ class DevProxyResource {
     const proxies = config.devServer.proxy;
     const { basePath } = config;
     const proxyBaseUrl = Object.entries(proxies).reduce((acc, entry) => {
-      return pathname.indexOf(`${basePath}${entry[0]}`) >= 0
+      return matchesProxyPath(pathname, basePath, entry[0])
         ? `${entry[1]}${pathname.replace(basePath, "")}`
         : acc;
     }, pathname);

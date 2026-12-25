@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-polyfills",
-  "version": "0.35.1",
+  "version": "0.36.0-alpha.0",
   "description": "A Greenwood plugin adding support for Web Component related polyfills like Custom Elements and Shadow DOM.",
   "repository": {
     "type": "git",
@@ -41,6 +41,7 @@
     "@webcomponents/webcomponentsjs": "^2.6.0"
   },
   "devDependencies": {
-    "@greenwood/cli": "^0.35.1"
+    "@greenwood/cli": "workspace:*",
+    "lit": "^3.1.0"
   }
 }

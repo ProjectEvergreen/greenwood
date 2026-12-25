@@ -224,6 +224,12 @@ function mergeImportMap(html = "", { imports = {}, scopes = {} } = {}, shouldShi
 
   const root = parseHtml(html);
   const script = root.querySelector(IMPORT_MAP_SELECTOR);
+  const head = root.querySelector("head");
+
+  if (!script && !head) {
+    return html;
+  }
+
   const existing = script ? JSON.parse(script.textContent) : {};
   const mergedScopes = { ...scopes, ...existing.scopes };
 
@@ -243,7 +249,7 @@ function mergeImportMap(html = "", { imports = {}, scopes = {} } = {}, shouldShi
     setHtmlText(script, contents);
     script.setAttribute("type", shouldShim ? "importmap-shim" : "importmap");
   } else {
-    root.querySelector("head")?.prepend(
+    head?.prepend(
       createHtmlElement(
         "script",
         {

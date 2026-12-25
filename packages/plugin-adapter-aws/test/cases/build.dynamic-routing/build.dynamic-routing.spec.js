@@ -22,7 +22,7 @@
  *   pages/
  *     api/
  *       product/
- *         [id].js
+ *         [product-id].js
  *     artists/
  *       [name].js # uses getStaticPaths
  *     blog/
@@ -143,10 +143,11 @@ describe("Build Greenwood With: ", function () {
       });
     });
 
-    describe("A Dynamic API Route adapter", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("A Dynamic API Route adapter with a hyphenated segment name", function () {
       it("should return the expected response when the serverless adapter entry point handler is invoked", async function () {
         const { handler } = await import(
-          new URL("./product--id-/index.js", awsApiFunctionsOutputUrl)
+          new URL("./product--product-id-/index.js", awsApiFunctionsOutputUrl)
         );
         const param = 33;
         const { statusCode, body } = await handler({

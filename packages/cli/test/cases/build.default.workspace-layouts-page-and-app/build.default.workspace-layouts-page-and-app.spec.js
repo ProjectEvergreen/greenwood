@@ -4,6 +4,7 @@
  *
  * User Result
  * Should generate a bare bones Greenwood build with custom page layout.
+ * Should preserve <noscript> contents and bundle nested stylesheets without preloading them.
  *
  * User Command
  * greenwood build
@@ -22,6 +23,7 @@
  *   styles/
  *     app-layout-one.css
  *     app-layout-two.css
+ *     fonts.css
  *     page-layout-one.css
  *     page-layout-two.css
  *     shared.css
@@ -29,9 +31,11 @@
  *     app.html
  *     page.html
  *   pages/
+ *     about.html
  *     index.html
  */
 import { expect } from "chai";
+import fs from "node:fs";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -81,7 +85,7 @@ describe("Build Greenwood With: ", function () {
           scriptTags = Array.from(
             dom.window.document.querySelectorAll('head script[type="module"]'),
           ).filter((tag) => !tag.getAttribute("data-gwd"));
-          linkTags = dom.window.document.querySelectorAll('head > link[rel="stylesheet"');
+          linkTags = dom.window.document.querySelectorAll('head > link[rel="stylesheet"]');
           styleTags = dom.window.document.querySelectorAll("head > style");
         });
 
@@ -129,6 +133,59 @@ describe("Build Greenwood With: ", function () {
           expect(styleTags[1].textContent).to.equal("p{margin:0 auto}");
           expect(styleTags[2].textContent).to.equal("ol{list-style:none}");
           expect(styleTags[3].textContent).to.equal("h3{text-decoration:underline}");
+        });
+      });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1881
+      describe("<noscript> elements in the merged <head>", function () {
+        let document;
+
+        before(function () {
+          document = dom.window.document;
+        });
+
+        it("should preserve all four <noscript> elements from the app layout and page", function () {
+          expect(document.querySelectorAll("head > noscript").length).to.equal(4);
+        });
+
+        it("should keep the refresh redirect inside <noscript>", function () {
+          const metas = document.querySelectorAll('head > noscript > meta[http-equiv="refresh"]');
+
+          expect(document.querySelectorAll('head > meta[http-equiv="refresh"]').length).to.equal(0);
+          expect(metas.length).to.equal(1);
+          expect(metas[0].getAttribute("content")).to.equal("0; url=/no-js/");
+        });
+
+        it("should keep the app layout and page styles inside <noscript>", function () {
+          const styles = [...document.querySelectorAll("head > noscript > style")];
+          const headStyles = [...document.querySelectorAll("head > style")];
+
+          expect(styles.length).to.equal(2);
+          expect(styles.some((style) => style.textContent.includes(".js-menu"))).to.equal(true);
+          expect(styles.some((style) => style.textContent.includes(".needs-js"))).to.equal(true);
+          expect(headStyles.some((style) => style.textContent.includes(".js-menu"))).to.equal(
+            false,
+          );
+          expect(headStyles.some((style) => style.textContent.includes(".needs-js"))).to.equal(
+            false,
+          );
+        });
+
+        it("should keep the bundled stylesheet link inside <noscript>", function () {
+          const links = document.querySelectorAll('head > noscript > link[rel="stylesheet"]');
+
+          expect(document.querySelectorAll('head > link[href*="fonts"]').length).to.equal(0);
+          expect(links.length).to.equal(1);
+          const href = links[0].getAttribute("href");
+
+          expect(href).to.match(/^\/styles\/fonts\.[\w-]+\.css$/);
+          expect(fs.existsSync(new URL(`.${href}`, this.context.publicDir))).to.equal(true);
+        });
+
+        it("should not preload the <noscript> stylesheet", function () {
+          const preloads = document.querySelectorAll('link[rel="preload"][href*="fonts"]');
+
+          expect(preloads.length).to.equal(0);
         });
       });
 
@@ -189,6 +246,31 @@ describe("Build Greenwood With: ", function () {
         it("should have 1 <style> tag in the <body>", function () {
           expect(styleTags.length).to.equal(1);
         });
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1963
+    describe("<body> tag attributes", function () {
+      it("should keep the page's <body> attributes", async function () {
+        const dom = await JSDOM.fromFile(
+          fileURLToPath(new URL("index.html", this.context.publicDir)),
+        );
+        const body = dom.window.document.querySelector("body");
+
+        expect(body.getAttribute("class")).to.equal("home-page");
+        expect(body.getAttribute("id")).to.equal("top");
+        expect(body.hasAttribute("data-turbo")).to.equal(false);
+      });
+
+      it("should use the app layout's <body> attributes for a page without any", async function () {
+        const dom = await JSDOM.fromFile(
+          fileURLToPath(new URL("about/index.html", this.context.publicDir)),
+        );
+        const body = dom.window.document.querySelector("body");
+
+        expect(body.getAttribute("class")).to.equal("theme-dark");
+        expect(body.getAttribute("data-turbo")).to.equal("false");
+        expect(body.querySelector("h1").textContent).to.equal("About page");
       });
     });
   });

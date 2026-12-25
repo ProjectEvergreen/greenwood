@@ -7,7 +7,7 @@ import {
   preRenderCompilationCustom,
   staticRenderCompilation,
 } from "../lifecycles/prerender.js";
-import { getPrerenderPages, getStaticPages } from "../lib/graph-utils.js";
+import { getPrerenderPages, getStaticPages, shouldStaticExport } from "../lib/graph-utils.js";
 import { listenOnAvailablePort } from "../lib/server-utils.js";
 
 const runProductionBuild = async (compilation) => {
@@ -18,6 +18,20 @@ const runProductionBuild = async (compilation) => {
   const adapterPlugin = compilation.config.plugins.find((plugin) => plugin.type === "adapter")
     ? compilation.config.plugins.find((plugin) => plugin.type === "adapter").provider(compilation)
     : null;
+
+  compilation.graph
+    .filter(
+      (page) =>
+        page.isSSR &&
+        page.segment &&
+        !page.staticPaths &&
+        shouldStaticExport(page, compilation.config),
+    )
+    .forEach((page) => {
+      console.warn(
+        `Static export warning: the dynamic route ${page.route} has no getStaticPaths, so it can't be statically exported and will be bundled as an SSR route that needs a server at runtime.  Export getStaticPaths from the page to generate its paths, or set staticExport to false for the page.`,
+      );
+    });
 
   // Group page based on different output conditions, with a page belonging to either set
   const prerenderPages = getPrerenderPages(compilation);

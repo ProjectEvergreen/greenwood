@@ -9,9 +9,7 @@
     "checkJs": true,
     "experimentalDecorators": true,
     "skipLibCheck": true,
-    "types": ["acorn", "acorn-walk", "mocha"],
-    "jsx": "preserve",
-    "jsxImportSource": "wc-compiler"
+    "types": ["mocha"]
   },
   "include": ["./packages/*/src/types/*.d.ts", "./*.ts"],
   "exclude": [

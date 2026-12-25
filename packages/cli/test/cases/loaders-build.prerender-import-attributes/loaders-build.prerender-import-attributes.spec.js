@@ -25,6 +25,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
+import path from "node:path";
 import glob from "glob-promise";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
@@ -54,21 +55,19 @@ describe("Build Greenwood With: ", function () {
     runSmokeTest(["public"], LABEL);
 
     describe("Custom Element Importing CSS w/ Constructable Stylesheet", function () {
-      const cssFileHash = "EPod9YqN";
       let scripts;
       let styles;
 
       before(async function () {
         scripts = await glob.promise(fileURLToPath(new URL("public/hero.*.js", outputUrl)));
-        styles = await glob.promise(
-          fileURLToPath(new URL(`public/hero.${cssFileHash}.css`, outputUrl)),
-        );
+        styles = await glob.promise(fileURLToPath(new URL("public/hero.*.css", outputUrl)));
       });
 
       it("should have the expected import attribute for importing hero.css as a Constructable Stylesheet in the hero.js bundle", function () {
         const scriptContents = fs.readFileSync(scripts[0], "utf-8");
 
         expect(scripts.length).to.equal(1);
+        expect(scriptContents).to.include(`/${path.basename(styles[0])}`);
         expect(scriptContents).to.match(
           new RegExp(`import t from"/hero\\.${HASH_REGEX}\\.css"with\\{type:"css"\\};`),
         );

@@ -16,11 +16,12 @@
  *   pages/
  *     api/
  *       product/
- *         [id].js
+ *         [product-id].js
  *     artists/
  *       [name].js # uses getStaticPaths
  *     blog/
- *       [slug].js
+ *       [post-slug].js
+ *       featured.html
  *     event/
  *       title.js # has staticExport = true
  */
@@ -69,9 +70,22 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should output the expected configuration file for the build output", function () {
-        expect(configFile).to.be.equal(
-          '{"version":3,"routes":[{"src":"/blog/(?<slug>[^/]+)/","dest":"/blog/[slug]"},{"src":"/api/product/(?<id>[^/]+)","dest":"/api/product/[id]"}]}',
-        );
+        expect(JSON.parse(configFile)).to.deep.equal({
+          version: 3,
+          routes: [
+            {
+              handle: "filesystem",
+            },
+            {
+              src: "/blog/(?<param>[^/]+)/",
+              dest: "/blog/[post-slug]",
+            },
+            {
+              src: "/api/product/(?<param>[^/]+)",
+              dest: "/api/product/[product-id]",
+            },
+          ],
+        });
       });
 
       it("should output the expected package.json for each serverless function", function () {
@@ -99,10 +113,11 @@ describe("Build Greenwood With: ", function () {
       });
     });
 
-    describe("An SSR page with a dynamic route segment", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("An SSR page with a hyphenated dynamic route segment", function () {
       it("should return the expected response when the serverless adapter entry point handler is invoked", async function () {
         const handler = (
-          await import(new URL("./blog/[slug].func/index.js", vercelFunctionsOutputUrl))
+          await import(new URL("./blog/[post-slug].func/index.js", vercelFunctionsOutputUrl))
         ).default;
         const response = {
           headers: new Headers(),
@@ -141,6 +156,18 @@ describe("Build Greenwood With: ", function () {
       });
     });
 
+    // https://github.com/ProjectEvergreen/greenwood/issues/1906
+    describe("A static page next to an SSR page with a dynamic route segment", function () {
+      it("should output static HTML for the static page", async function () {
+        const html = await fs.readFile(
+          new URL("./static/blog/featured/index.html", vercelOutputFolder),
+          "utf-8",
+        );
+
+        expect(html).to.contain("<h1>Static featured post</h1>");
+      });
+    });
+
     // https://github.com/ProjectEvergreen/greenwood/issues/1737
     describe("An SSR page using getStaticPaths for its dynamic route segment", function () {
       let configFile;
@@ -174,10 +201,13 @@ describe("Build Greenwood With: ", function () {
       });
     });
 
-    describe("Dynamic API Route adapter", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("Dynamic API Route adapter with a hyphenated segment name", function () {
       it("should return the expected response when the serverless adapter entry point handler is invoked", async function () {
         const handler = (
-          await import(new URL("./api/product/[id].func/index.js", vercelFunctionsOutputUrl))
+          await import(
+            new URL("./api/product/[product-id].func/index.js", vercelFunctionsOutputUrl)
+          )
         ).default;
         const param = 33;
         const response = {

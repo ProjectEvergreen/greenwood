@@ -2,6 +2,8 @@ import { LitElement } from "lit";
 import { defaults } from "lodash-es";
 import { lazyReducerEnhancer } from "pwa-helpers";
 import { createStore } from "redux";
+import "../components/app-card.js";
+import "../components/app-container.js";
 
 try {
   document.getElementsByClassName("output-lit")[0].innerHTML =

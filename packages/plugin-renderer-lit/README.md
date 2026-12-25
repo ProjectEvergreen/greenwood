@@ -38,10 +38,17 @@ $ yarn add @greenwood/plugin-renderer-lit --dev
 $ pnpm add -D @greenwood/plugin-renderer-lit
 ```
 
-For **pnpm**, you will also want to add this to your _.npmrc_ file
+If your application imports Lit SSR packages directly, install those packages as dependencies too. For example, the [API route below](#api-routes) imports `@lit-labs/ssr` and `@lit-labs/ssr-dom-shim`, so install both packages.
+
 ```sh
-public-hoist-pattern[]=@lit-labs/*
-public-hoist-pattern[]=lit-html
+# npm
+$ npm i @lit-labs/ssr @lit-labs/ssr-dom-shim
+
+# yarn
+$ yarn add @lit-labs/ssr @lit-labs/ssr-dom-shim
+
+# pnpm
+$ pnpm add @lit-labs/ssr @lit-labs/ssr-dom-shim
 ```
 
 ## Usage

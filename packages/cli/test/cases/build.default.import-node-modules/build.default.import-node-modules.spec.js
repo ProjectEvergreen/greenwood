@@ -56,15 +56,15 @@ describe("Build Greenwood With: ", function () {
       // https://unpkg.com/browse/font-awesome@4.7.0/package.json
       // https://github.com/FortAwesome/Font-Awesome/pull/19041
       const fontAwesomePackageJson = await getDependencyFiles(
-        new URL("../../../../../node_modules/font-awesome/package.json", import.meta.url),
+        new URL("../../../node_modules/font-awesome/package.json", import.meta.url),
         new URL("node_modules/font-awesome/", outputUrl),
       );
       const fontAwesomeCssFiles = await getDependencyFiles(
-        new URL("../../../../../node_modules/font-awesome/css/*", import.meta.url),
+        new URL("../../../node_modules/font-awesome/css/*", import.meta.url),
         new URL("node_modules/font-awesome/css/", outputUrl),
       );
       const fontAwesomeFontFiles = await getDependencyFiles(
-        new URL("../../../../../node_modules/font-awesome/fonts/*", import.meta.url),
+        new URL("../../../node_modules/font-awesome/fonts/*", import.meta.url),
         new URL("node_modules/font-awesome/fonts/", outputUrl),
       );
 

@@ -23,7 +23,10 @@
  *     hero.js
  *   data/
  *     title.json
- *   index.html
+ *   pages/
+ *     api/
+ *       fragment.js
+ *     index.html
  * greenwood.config.js
  * package.json
  */
@@ -146,6 +149,18 @@ describe("Develop Greenwood With: ", function () {
         expect(scriptTags.length).to.equal(1);
         expect(scriptTags[0].getAttribute("type")).to.equal("module-shim");
         done();
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1959
+    describe("API route returning an HTML fragment", function () {
+      it("should return the markup unchanged", async function () {
+        const response = await fetch(`${hostname}/api/fragment`);
+
+        expect(response.status).to.equal(200);
+        expect(await response.text()).to.equal(
+          '<dl><dt>Size<dd><select name="size"><option>S<option>M</select></dl><DIV>Mixed case</div>',
+        );
       });
     });
   });

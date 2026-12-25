@@ -73,7 +73,7 @@ describe("Build Greenwood With: ", function () {
       );
 
       const contents = await fs.readFile(new URL(`./public/${files[0]}`, import.meta.url), "utf-8");
-      const pattern = /Night_20Owl\.[a-zA-Z0-9]+\.json/;
+      const pattern = /Night Owl\.[a-zA-Z0-9]+\.json/;
 
       expect(pattern.test(contents)).to.be.true;
     });

@@ -929,6 +929,14 @@ describe("Develop Greenwood With: ", function () {
         expect(body).to.contain(`<h1>Hello ${name}!!!</h1>`);
         done();
       });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1959
+      it("should return markup with optional end tags and mixed case tags unchanged", function (done) {
+        expect(body).to.contain(
+          '<dl><dt>Size<dd><select name="size"><option>S<option>M</select></dl><DIV>Mixed case</div>',
+        );
+        done();
+      });
     });
 
     describe("Develop command with API specific behaviors with a custom response", function () {

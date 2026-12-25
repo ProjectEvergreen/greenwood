@@ -15,12 +15,16 @@
  *  src/
  *   pages/
  *     api/
+ *       order/
+ *         [123-id].ts
  *       product/
- *         [id].ts
+ *         [product-id].ts
  *     blog/
  *       [slug].ts
+ *     events/
+ *       [id].js # staticExport = true
  *     product/
- *       [name].js
+ *       [product-name].js
  *       special.html
  *     [json].js
  */
@@ -37,6 +41,7 @@ describe("Serve Greenwood With: ", function () {
   const outputUrl = new URL("./", import.meta.url);
   let hostname;
   let runner;
+  let stderr = "";
 
   before(function () {
     this.context = {
@@ -49,7 +54,12 @@ describe("Serve Greenwood With: ", function () {
   describe(LABEL, function () {
     before(async function () {
       await runner.setup(outputUrl);
-      await runner.runCommand(cliUrl, { args: "build" });
+      await runner.runCommand(cliUrl, {
+        args: "build",
+        onStdErr: (chunk) => {
+          stderr += chunk;
+        },
+      });
 
       hostname = await startServer(runner, cliUrl, "serve");
       this.context.hostname = hostname;
@@ -75,7 +85,8 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
-    describe("An SSR page with a dynamic route segment with getBody", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("An SSR page with a hyphenated dynamic route segment with getBody", function () {
       const name = "my-cool-product";
       let response;
       let dom;
@@ -154,7 +165,35 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
-    describe("An API route with a dynamic route segment", function () {
+    // https://github.com/ProjectEvergreen/greenwood/issues/1904
+    describe("A dynamic SSR page with page-level staticExport and no getStaticPaths", function () {
+      it("should warn that the page cannot be statically exported", function () {
+        expect(stderr).to.contain(
+          "Static export warning: the dynamic route /events/[id]/ has no getStaticPaths",
+        );
+      });
+
+      it("should skip the literal dynamic route during static export", async function () {
+        const files = await Array.fromAsync(
+          fs.glob("events/[[]id[]]/index.html", { cwd: this.context.publicDir }),
+        );
+
+        expect(files.length).to.equal(0);
+      });
+
+      it("should render the requested event ID at runtime", async function () {
+        const response = await fetch(`${hostname}/events/42/`);
+        const dom = new JSDOM(await response.text());
+        const headings = dom.window.document.querySelectorAll("body > h1");
+
+        expect(response.status).to.equal(200);
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("42");
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("An API route with a hyphenated dynamic route segment", function () {
       const id = "1";
       let body;
 
@@ -165,6 +204,21 @@ describe("Serve Greenwood With: ", function () {
 
       it("should have the expected output for the page", function () {
         expect(body).to.equal(`Product id is => ${id}`);
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1955
+    describe("An API route with a dynamic route segment name starting with a digit", function () {
+      const id = "2";
+      let body;
+
+      before(async function () {
+        const response = await fetch(`${hostname}/api/order/${id}`);
+        body = await response.clone().text();
+      });
+
+      it("should have the expected output for the page", function () {
+        expect(body).to.equal(`Order id is => ${id}`);
       });
     });
   });

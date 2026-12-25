@@ -25,7 +25,7 @@
  */
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
-import { getDependencyFiles, getOutputTeardownFiles } from "../../../../../test/utils.js";
+import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { startServer, stopServer } from "../../../../../test/server.js";
 
@@ -45,130 +45,7 @@ describe("Develop Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
-      const lit = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit/*.js", import.meta.url),
-        new URL("node_modules/lit/", outputUrl),
-      );
-      const litDecorators = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit/decorators/*.js", import.meta.url),
-        new URL("node_modules/lit/decorators/", outputUrl),
-      );
-      const litDirectives = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit/directives/*.js", import.meta.url),
-        new URL("node_modules/lit/directives/", outputUrl),
-      );
-      const litPackageJson = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit/package.json", import.meta.url),
-        new URL("node_modules/lit/", outputUrl),
-      );
-      const litElement = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit-element/*.js", import.meta.url),
-        new URL("node_modules/lit-element/", outputUrl),
-      );
-      const litElementPackageJson = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit-element/package.json", import.meta.url),
-        new URL("node_modules/lit-element/", outputUrl),
-      );
-      const litElementDecorators = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit-element/decorators/*.js", import.meta.url),
-        new URL("node_modules/lit-element/decorators/", outputUrl),
-      );
-      const litHtml = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit-html/*.js", import.meta.url),
-        new URL("node_modules/lit-html/", outputUrl),
-      );
-      const litHtmlNode = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit-html/node/*.js", import.meta.url),
-        new URL("node_modules/lit-html/node/", outputUrl),
-      );
-      const litHtmlNodeDirectives = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit-html/node/directives/*.js", import.meta.url),
-        new URL("node_modules/lit-html/node/directives/", outputUrl),
-      );
-      const litHtmlPackageJson = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit-html/package.json", import.meta.url),
-        new URL("node_modules/lit-html/", outputUrl),
-      );
-      const litHtmlDirectives = await getDependencyFiles(
-        new URL("../../../../../node_modules/lit-html/directives/*.js", import.meta.url),
-        new URL("node_modules/lit-html/directives/", outputUrl),
-      );
-      // lit-html has a dependency on this
-      // https://github.com/lit/lit/blob/main/packages/lit-html/package.json#L82
-      const trustedTypes = await getDependencyFiles(
-        new URL("../../../../../node_modules/@types/trusted-types/package.json", import.meta.url),
-        new URL("node_modules/@types/trusted-types/", outputUrl),
-      );
-      const litReactiveElement = await getDependencyFiles(
-        new URL("../../../../../node_modules/@lit/reactive-element/*.js", import.meta.url),
-        new URL("node_modules/@lit/reactive-element/", outputUrl),
-      );
-      const litReactiveElementNode = await getDependencyFiles(
-        new URL("../../../../../node_modules/@lit/reactive-element/node/*.js", import.meta.url),
-        new URL("node_modules/@lit/reactive-element/node/", outputUrl),
-      );
-      const litReactiveElementDecorators = await getDependencyFiles(
-        new URL(
-          "../../../../../node_modules/@lit/reactive-element/decorators/*.js",
-          import.meta.url,
-        ),
-        new URL("node_modules/@lit/reactive-element/decorators/", outputUrl),
-      );
-      const litReactiveElementPackageJson = await getDependencyFiles(
-        new URL("../../../../../node_modules/@lit/reactive-element/package.json", import.meta.url),
-        new URL("node_modules/@lit/reactive-element/", outputUrl),
-      );
-      const litSsrElementHydrationSupport = await getDependencyFiles(
-        new URL(
-          "../../../../../node_modules/@lit-labs/ssr-client/lit-element-hydrate-support.js",
-          import.meta.url,
-        ),
-        new URL("node_modules/@lit-labs/ssr-client/", outputUrl),
-      );
-      const litSsrHtmlHydrationSupport = await getDependencyFiles(
-        new URL("../../../../../node_modules/@lit-labs/ssr-client/lib/*.js", import.meta.url),
-        new URL("node_modules/@lit-labs/ssr-client/lib/", outputUrl),
-      );
-      const litSsrDomShimPackageJson = await getDependencyFiles(
-        new URL("../../../../../node_modules/@lit-labs/ssr-dom-shim/package.json", import.meta.url),
-        new URL("node_modules/@lit-labs/ssr-dom-shim/", outputUrl),
-      );
-      const litSsrDomShim = await getDependencyFiles(
-        new URL("../../../../../node_modules/@lit-labs/ssr-dom-shim/*.js", import.meta.url),
-        new URL("node_modules/@lit-labs/ssr-dom-shim/", outputUrl),
-      );
-      const litSsrDomShimLibs = await getDependencyFiles(
-        new URL("../../../../../node_modules/@lit-labs/ssr-dom-shim/lib/*.js", import.meta.url),
-        new URL("node_modules/@lit-labs/ssr-dom-shim/lib/", outputUrl),
-      );
-
-      // would be nice to figure out why this test case still requires manually copying in dependencies
-      await runner.setup(outputUrl, {
-        setupFiles: [
-          ...lit,
-          ...litPackageJson,
-          ...litDirectives,
-          ...litDecorators,
-          ...litElementPackageJson,
-          ...litElement,
-          ...litElementDecorators,
-          ...litHtmlPackageJson,
-          ...litHtml,
-          ...litHtmlNode,
-          ...litHtmlDirectives,
-          ...litHtmlNodeDirectives,
-          ...trustedTypes,
-          ...litReactiveElement,
-          ...litReactiveElementNode,
-          ...litReactiveElementDecorators,
-          ...litReactiveElementPackageJson,
-          ...litSsrElementHydrationSupport,
-          ...litSsrHtmlHydrationSupport,
-          ...litSsrDomShim,
-          ...litSsrDomShimPackageJson,
-          ...litSsrDomShimLibs,
-        ],
-      });
+      await runner.setup(outputUrl);
 
       hostname = await startServer(runner, cliUrl, "develop");
       this.context.hostname = hostname;

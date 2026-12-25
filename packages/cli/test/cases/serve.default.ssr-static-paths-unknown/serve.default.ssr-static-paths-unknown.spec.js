@@ -1,6 +1,6 @@
 /*
  * Use Case
- * Run Greenwood with SSR routes that use getStaticPaths and request dynamic route values that were not returned from getStaticPaths.
+ * Run Greenwood serve with known, unknown and percent-encoded route values for getStaticPaths.
  * https://github.com/ProjectEvergreen/greenwood/issues/1737
  *
  * User Result
@@ -20,13 +20,14 @@
  *     [slug].js
  */
 import { expect } from "chai";
+import fs from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
-  const LABEL = "Dynamic Routing for Get Static Paths with unknown dynamic route values";
+  const LABEL = "Dynamic Routing for Get Static Paths with encoded and unknown route values";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
   const outputUrl = new URL("./", import.meta.url);
   let hostname;
@@ -79,6 +80,40 @@ describe("Serve Greenwood With: ", function () {
         expect(dom.window.document.querySelector("body h2").textContent).to.equal(slug);
       });
     }
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1921
+    describe("A static path with a percent-encoded ampersand", function () {
+      it("should render the decoded slug for /q%26a/", async function () {
+        const response = await fetch(`${hostname}/q%26a/`);
+        const dom = new JSDOM(await response.text());
+
+        expect(response.status).to.equal(200);
+        expect(dom.window.document.querySelector("body h2")?.textContent).to.equal("q&a");
+      });
+
+      it("should return a 404 for an encoded slug missing from getStaticPaths", async function () {
+        const response = await fetch(`${hostname}/q%26b/`);
+
+        expect(response.status).to.equal(404);
+      });
+    });
+
+    describe("A static path with an encoded space and literal brackets", function () {
+      it("should build the page with the original slug in the heading", async function () {
+        const pageUrl = new URL("a%20b%5Bc%5D/index.html", this.context.publicDir);
+        const dom = new JSDOM(await fs.readFile(pageUrl, "utf-8"));
+
+        expect(dom.window.document.querySelector("body h2")?.textContent).to.equal("a b[c]");
+      });
+
+      it("should render the decoded slug for /a%20b[c]/", async function () {
+        const response = await fetch(`${hostname}/a%20b[c]/`);
+        const dom = new JSDOM(await response.text());
+
+        expect(response.status).to.equal(200);
+        expect(dom.window.document.querySelector("body h2")?.textContent).to.equal("a b[c]");
+      });
+    });
 
     // https://github.com/ProjectEvergreen/greenwood/issues/1737
     describe("An SSR page with a dynamic route value NOT returned from getStaticPaths", function () {
