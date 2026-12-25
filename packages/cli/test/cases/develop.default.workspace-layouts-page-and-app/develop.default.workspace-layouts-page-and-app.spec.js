@@ -6,6 +6,7 @@
  * User Result
  * Should start the development server and serve HTML in which each shared resource tag
  * is only emitted once, with a native import map for local aliases even without dependencies.
+ * Should preserve <noscript> contents when merging the page and app layout.
  * https://github.com/ProjectEvergreen/greenwood/issues/1760
  *
  * User Command
@@ -27,6 +28,7 @@
  *     shared.js
  *   styles/
  *     app-layout.css
+ *     fonts.css
  *     page-layout.css
  *     shared.css
  * package.json
@@ -117,6 +119,46 @@ describe("Develop Greenwood With: ", function () {
         expect(linkTags[0].getAttribute("href")).to.equal("/styles/app-layout.css");
         expect(linkTags[1].getAttribute("href")).to.equal("/styles/shared.css");
         expect(linkTags[2].getAttribute("href")).to.equal("/styles/page-layout.css");
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1881
+    describe("<noscript> elements in the merged <head>", function () {
+      let document;
+
+      before(function () {
+        document = dom.window.document;
+      });
+
+      it("should preserve all four <noscript> elements from the app layout and page", function () {
+        expect(document.querySelectorAll("head > noscript").length).to.equal(4);
+      });
+
+      it("should keep the refresh redirect inside <noscript>", function () {
+        const metas = document.querySelectorAll('head > noscript > meta[http-equiv="refresh"]');
+
+        expect(document.querySelectorAll('head > meta[http-equiv="refresh"]').length).to.equal(0);
+        expect(metas.length).to.equal(1);
+        expect(metas[0].getAttribute("content")).to.equal("0; url=/no-js/");
+      });
+
+      it("should keep the app layout and page styles inside <noscript>", function () {
+        const styles = [...document.querySelectorAll("head > noscript > style")];
+        const headStyles = [...document.querySelectorAll("head > style")];
+
+        expect(styles.length).to.equal(2);
+        expect(styles.some((style) => style.textContent.includes(".js-menu"))).to.equal(true);
+        expect(styles.some((style) => style.textContent.includes(".needs-js"))).to.equal(true);
+        expect(headStyles.some((style) => style.textContent.includes(".js-menu"))).to.equal(false);
+        expect(headStyles.some((style) => style.textContent.includes(".needs-js"))).to.equal(false);
+      });
+
+      it("should keep the stylesheet link inside <noscript>", function () {
+        const links = document.querySelectorAll('head > noscript > link[rel="stylesheet"]');
+
+        expect(document.querySelectorAll('head > link[href*="fonts"]').length).to.equal(0);
+        expect(links.length).to.equal(1);
+        expect(links[0].getAttribute("href")).to.equal("/styles/fonts.css");
       });
     });
 
