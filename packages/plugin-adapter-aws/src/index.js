@@ -1,17 +1,21 @@
 import fs from "node:fs/promises";
 import { checkResourceExists } from "@greenwood/cli/src/lib/resource-utils.js";
 import { getDynamicPages } from "@greenwood/cli/src/lib/graph-utils.js";
+import {
+  getDynamicSegmentsFromRoute,
+  getSegmentGroupName,
+} from "@greenwood/cli/src/lib/url-utils.js";
 
 // https://docs.aws.amazon.com/lambda/latest/dg/services-apigateway.html#apigateway-example-event
 // https://docs.aws.amazon.com/lambda/latest/dg/urls-invocation.html
 function generateOutputFormat(id, type, segmentKey, route = "") {
   const handlerAlias = "$handler";
   const path = type === "page" ? `${id}.route` : id;
-  const routePattern = route.replace(new RegExp(`\\[${segmentKey}\\]`, "g"), `:${segmentKey}`);
+  const routePattern = getDynamicSegmentsFromRoute({ route }).dynamicRoute;
   const extractParams = segmentKey
     ? `const pattern = new URLPattern({ pathname: '${routePattern}' });
       const match = pattern.exec(new URL(\`\${rawPath}\${queryParams}\`, 'http://localhost'));
-      const params = match ? { ${segmentKey}: match.pathname.groups.${segmentKey} } : {};`
+      const params = match ? { ${JSON.stringify(segmentKey)}: match.pathname.groups.${getSegmentGroupName(segmentKey)} } : {};`
     : "const params = {}";
 
   return `

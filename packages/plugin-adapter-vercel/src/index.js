@@ -1,6 +1,10 @@
 import fs from "node:fs/promises";
 import { checkResourceExists } from "@greenwood/cli/src/lib/resource-utils.js";
 import { getDynamicPages } from "@greenwood/cli/src/lib/graph-utils.js";
+import {
+  getDynamicSegmentsFromRoute,
+  getSegmentGroupName,
+} from "@greenwood/cli/src/lib/url-utils.js";
 
 const DEFAULT_RUNTIME = "nodejs24.x";
 
@@ -8,11 +12,11 @@ const DEFAULT_RUNTIME = "nodejs24.x";
 function generateOutputFormat(id, type, segmentKey, route = "") {
   const handlerAlias = "$handler";
   const path = type === "page" ? `${id}.route` : id;
-  const routePattern = route.replace(new RegExp(`\\[${segmentKey}\\]`, "g"), `:${segmentKey}`);
+  const routePattern = getDynamicSegmentsFromRoute({ route }).dynamicRoute;
   const extractParams = segmentKey
     ? `const pattern = new URLPattern({ pathname: '${routePattern}' });
       const match = pattern.exec(url);
-      const params = match ? { ${segmentKey}: match.pathname.groups.${segmentKey} } : {};`
+      const params = match ? { ${JSON.stringify(segmentKey)}: match.pathname.groups.${getSegmentGroupName(segmentKey)} } : {};`
     : "const params = {}";
 
   return `
@@ -129,7 +133,7 @@ async function vercelAdapter(compilation, options) {
       const basePath = route.replace(`[${key}]/`, "");
 
       dynamicRoutes.push({
-        src: `${basePath}(?<${key}>[^/]+)/`,
+        src: `${basePath}(?<${getSegmentGroupName(key)}>[^/]+)/`,
         dest: `${basePath}[${key}]`,
       });
     }
@@ -165,7 +169,7 @@ async function vercelAdapter(compilation, options) {
       const basePath = route.replace(`[${key}]`, "");
 
       dynamicRoutes.push({
-        src: `${basePath}(?<${key}>[^/]+)`,
+        src: `${basePath}(?<${getSegmentGroupName(key)}>[^/]+)`,
         dest: `${basePath}[${key}]`,
       });
     }

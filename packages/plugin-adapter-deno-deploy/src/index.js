@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import { getDynamicPages, getStaticPages } from "@greenwood/cli/src/lib/graph-utils.js";
+import { getSegmentGroupName } from "@greenwood/cli/src/lib/url-utils.js";
 
 const ADAPTER_OUTPUT_DIR = ".deno-deploy";
 const ROUTE_WORKER_FILE = "route-worker.js";
@@ -25,6 +26,9 @@ function generateServer(compilation, serveStatic) {
 
   const addRoute = ({ id, outputHref, route, segment, isolation }, type, index) => {
     const handlerAlias = `$handler${index}`;
+    const routeSegment = segment
+      ? { key: segment.key, group: getSegmentGroupName(segment.key) }
+      : null;
     const outputPath = type === "api" ? `api/${id}.js` : outputHref.replace(outputDir.href, "");
     const pathname = segment ? `${basePath}${segment.pathname}` : route;
     const shouldIsolate = isolation || isolationMode;
@@ -39,7 +43,7 @@ function generateServer(compilation, serveStatic) {
     routes.push(
       `  { pattern: new URLPattern({ pathname: ${JSON.stringify(
         pathname,
-      )} }), ${target}, type: "${type}", hasParams: ${Boolean(segment)} },`,
+      )} }), ${target}, type: "${type}", segment: ${JSON.stringify(routeSegment)} },`,
     );
   };
 
@@ -137,7 +141,9 @@ Deno.serve(async (request) => {
     const match = route.pattern.exec(url);
 
     if (match) {
-      const params = route.hasParams ? match.pathname.groups : undefined;
+      const params = route.segment
+        ? { [route.segment.key]: match.pathname.groups[route.segment.group] }
+        : undefined;
 
       if (route.isolation) {
         return await invokeIsolatedRoute(route, request, params);

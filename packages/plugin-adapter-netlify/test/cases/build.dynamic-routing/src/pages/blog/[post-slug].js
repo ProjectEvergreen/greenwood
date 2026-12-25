@@ -3,7 +3,7 @@ export default class BlogPostPage extends HTMLElement {
 
   constructor({ params }) {
     super();
-    this.#slug = params?.slug;
+    this.#slug = params?.["post-slug"];
   }
 
   connectedCallback() {

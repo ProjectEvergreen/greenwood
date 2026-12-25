@@ -29,7 +29,7 @@
  *       nested/
  *         endpoint.ts
  *       product/
- *         [id].ts
+ *         [product-id].ts
  *     artists.ts
  *     blog/
  *       first-post.ts
@@ -115,11 +115,11 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
     expect(server).not.to.include("event-title.route.js");
     expect(server).not.to.include("topics--topic-.route.js");
     expect(server).to.include('from "../public/api/greeting.js"');
-    expect(server).to.include('from "../public/api/product--id-.js"');
+    expect(server).to.include('from "../public/api/product--product-id-.js"');
     expect(server).to.include('from "../public/api/nested-endpoint.js"');
     expect(server).to.include('pathname: "/my-app/users/"');
     expect(server).to.include('pathname: "/my-app/api/greeting"');
-    expect(server).to.include('pathname: "/my-app/api/product/:id"');
+    expect(server).to.include('pathname: "/my-app/api/product/:param"');
     expect(server).to.include('pathname: "/my-app/api/nested/endpoint"');
     expect(server).to.include('urlRoot: "my-app"');
     expect(server).to.include("jsr:@std/http@1.1.3/file-server");
@@ -131,7 +131,7 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
       "post.route.js",
       "stories--slug-.route.js",
       "api/greeting.js",
-      "api/product--id-.js",
+      "api/product--product-id-.js",
       "api/nested-endpoint.js",
     ]) {
       await fs.access(new URL(`./public/${file}`, import.meta.url));
@@ -205,7 +205,8 @@ describe("Build Greenwood With: Deno Deploy adapter and static files", function 
     expect(await response.json()).to.deep.equal({ message: "Hello" });
   });
 
-  it("passes parameters to a dynamic API route with a custom base path", async function () {
+  // https://github.com/ProjectEvergreen/greenwood/issues/1955
+  it("passes parameters to a dynamic API route with a hyphenated segment name and a custom base path", async function () {
     const response = await requestHandler(new Request("http://localhost/my-app/api/product/42"));
 
     expect(response.status).to.equal(200);

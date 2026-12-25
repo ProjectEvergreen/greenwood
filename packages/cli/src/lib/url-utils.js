@@ -1,10 +1,15 @@
+// URLPattern group names have to be identifiers, params map the group back to the original key
+function getSegmentGroupName(key) {
+  return /^[A-Za-z_]\w*$/.test(key) ? key : "param";
+}
+
 // get the dynamic segments from a dynamic route, e.g. pages/blog/[slug].js
 function getDynamicSegmentsFromRoute({ route }) {
-  const dynamicRoute = route.replace("[", ":").replace("]", "");
   // derive the key from the bracket in the route itself; stripping the extension substring
   // mangles params whose name contains it (e.g. [json].js -> "onjs", [posts].ts)
   // https://github.com/ProjectEvergreen/greenwood/issues/1719
   const segmentKey = route.match(/\[([^\]]+)\]/)?.[1] ?? "";
+  const dynamicRoute = route.replace(`[${segmentKey}]`, `:${getSegmentGroupName(segmentKey)}`);
 
   return { segmentKey, dynamicRoute };
 }
@@ -66,8 +71,12 @@ function getParamsFromSegment(compilation, segment, route) {
   // URLPattern groups are percent-encoded, so decode them (mirroring graph.js) so params
   // round-trip losslessly to getBody / getStaticParams for non-ASCII / space slugs
   // https://github.com/ProjectEvergreen/greenwood/issues/1713
+  const group = getSegmentGroupName(segment.key);
+
   return Object.fromEntries(
-    Object.entries(groups).map(([key, value]) => {
+    Object.entries(groups).map(([name, value]) => {
+      const key = name === group ? segment.key : name;
+
       try {
         return [key, value === undefined ? value : decodeURIComponent(value)];
       } catch {
@@ -115,6 +124,7 @@ export {
   getMatchingDynamicApiRoute,
   getParamsFromSegment,
   getMatchingDynamicSsrRoute,
+  getSegmentGroupName,
   getStaticRouteFromDynamicRoute,
   safeDecodeURIComponent,
   getOutputHrefForStaticPath,
