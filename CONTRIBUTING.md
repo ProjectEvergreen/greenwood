@@ -320,7 +320,7 @@ $ pnpm run bench
 Filter to specific suites, adjust iteration counts, or write JSON output:
 
 ```shell
-$ node benchmarks/run.js --suites markdown-500,fullstack-ssr --runs 3 --output benchmarks/.work/head.json
+$ node benchmarks/run.ts --suites markdown-500,fullstack-ssr --runs 3 --output benchmarks/.work/head.json
 ```
 
 Synthetic suites are generated into _benchmarks/.work/_ and removed after each run. Pass `--keep` to leave the generated source and build output on disk for inspection.
@@ -336,7 +336,7 @@ $ pnpm run bench:compare -- --base base.json --head head.json
 To run an interleaved A/B comparison between two local checkouts or worktrees (which reduces machine variance):
 
 ```shell
-$ node benchmarks/ab.js --base-dir /path/to/base --head-dir /path/to/head --runs 3
+$ node benchmarks/ab.ts --base-dir /path/to/base --head-dir /path/to/head --runs 3
 ```
 
 ### Pull Request Benchmarks

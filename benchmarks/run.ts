@@ -10,12 +10,13 @@ import {
   measureOutputDir,
   runBuild,
   summarizeRuns,
-} from "./metrics.js";
-import { resolveSuites } from "./suites.js";
+} from "./metrics.ts";
+import type { BenchmarkReport, RunResult, SuiteReport } from "./metrics.ts";
+import { resolveSuites } from "./suites.ts";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-async function main() {
+async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       suite: { type: "string", multiple: true },
@@ -36,7 +37,7 @@ async function main() {
 
   await fs.mkdir(workRoot, { recursive: true });
 
-  const results = {};
+  const results: Record<string, SuiteReport> = {};
 
   console.info(
     `Running ${suites.length} benchmark suite(s) (${warmupCount} warmup, ${runsCount} measured runs)...`,
@@ -57,7 +58,7 @@ async function main() {
         });
       }
 
-      const runs = [];
+      const runs: RunResult[] = [];
       for (let i = 0; i < runsCount; i += 1) {
         const runResult = await runBuild({
           repoRoot: REPO_ROOT,
@@ -85,7 +86,7 @@ async function main() {
       };
 
       console.info(
-        `  ✓ median: ${formatDuration(summary.wallMs.median)} (min ${formatDuration(summary.wallMs.min)}, max ${formatDuration(summary.wallMs.max)}) | output: ${formatBytes(output.totalBytes)} (${output.fileCount} files)`,
+        `  ✓ median: ${formatDuration(summary.wallMs?.median)} (min ${formatDuration(summary.wallMs?.min)}, max ${formatDuration(summary.wallMs?.max)}) | output: ${formatBytes(output.totalBytes)} (${output.fileCount} files)`,
       );
 
       if (summary.phases) {
@@ -105,7 +106,7 @@ async function main() {
     }
   }
 
-  const report = {
+  const report: BenchmarkReport = {
     label: values.label,
     runs: runsCount,
     warmup: warmupCount,
@@ -122,7 +123,7 @@ async function main() {
   }
 }
 
-main().catch((err) => {
+main().catch((err: unknown) => {
   console.error(err);
   process.exit(1);
 });

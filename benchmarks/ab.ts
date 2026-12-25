@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { formatComparisonMarkdown } from "./compare.js";
+import { formatComparisonMarkdown } from "./compare.ts";
 import {
   formatDuration,
   getEnvironmentMetadata,
@@ -9,10 +9,11 @@ import {
   measureOutputDir,
   runBuild,
   summarizeRuns,
-} from "./metrics.js";
-import { resolveSuites } from "./suites.js";
+} from "./metrics.ts";
+import type { BenchmarkReport, RunResult, SuiteReport } from "./metrics.ts";
+import { resolveSuites } from "./suites.ts";
 
-async function main() {
+async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       "base-dir": { type: "string" },
@@ -29,7 +30,7 @@ async function main() {
 
   if (!values["base-dir"] || !values["head-dir"]) {
     throw new Error(
-      "Usage: node benchmarks/ab.js --base-dir <path> --head-dir <path> [--suites ...] [--runs 3] [--warmup 1]",
+      "Usage: node benchmarks/ab.ts --base-dir <path> --head-dir <path> [--suites ...] [--runs 3] [--warmup 1]",
     );
   }
 
@@ -48,8 +49,8 @@ async function main() {
     fs.mkdir(headWorkRoot, { recursive: true }),
   ]);
 
-  const baseSuites = {};
-  const headSuites = {};
+  const baseSuites: Record<string, SuiteReport> = {};
+  const headSuites: Record<string, SuiteReport> = {};
 
   console.info(
     `Running interleaved A/B benchmarks across ${suites.length} suite(s) (${warmupCount} warmup, ${runsCount} measured runs each)...`,
@@ -80,11 +81,12 @@ async function main() {
         });
       }
 
-      const baseRuns = [];
-      const headRuns = [];
+      const baseRuns: RunResult[] = [];
+      const headRuns: RunResult[] = [];
 
       for (let i = 0; i < runsCount; i += 1) {
-        const order = i % 2 === 0 ? ["base", "head"] : ["head", "base"];
+        const order: ReadonlyArray<"base" | "head"> =
+          i % 2 === 0 ? ["base", "head"] : ["head", "base"];
 
         for (const side of order) {
           if (side === "base") {
@@ -105,7 +107,7 @@ async function main() {
         }
 
         console.info(
-          `  run ${i + 1}/${runsCount}: base=${formatDuration(baseRuns.at(-1).wallMs)}, head=${formatDuration(headRuns.at(-1).wallMs)}`,
+          `  run ${i + 1}/${runsCount}: base=${formatDuration(baseRuns[baseRuns.length - 1]?.wallMs)}, head=${formatDuration(headRuns[headRuns.length - 1]?.wallMs)}`,
         );
       }
 
@@ -151,7 +153,7 @@ async function main() {
   }
 
   const environment = getEnvironmentMetadata();
-  const baseReport = {
+  const baseReport: BenchmarkReport = {
     label: "base",
     interleaved: true,
     runs: runsCount,
@@ -160,7 +162,7 @@ async function main() {
     environment,
     suites: baseSuites,
   };
-  const headReport = {
+  const headReport: BenchmarkReport = {
     label: "head",
     interleaved: true,
     runs: runsCount,
@@ -191,7 +193,7 @@ async function main() {
   }
 }
 
-main().catch((err) => {
+main().catch((err: unknown) => {
   console.error(err);
   process.exit(1);
 });

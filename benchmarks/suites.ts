@@ -2,14 +2,33 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-async function writeFilesInBatches(entries, batchSize = 100) {
+export interface SuiteSetupResult {
+  cwd: string;
+  outputDir: string;
+  synthetic: boolean;
+}
+
+export interface SuiteDefinition {
+  id: string;
+  label: string;
+  description: string;
+  setup: (workRoot: string, repoRoot: string) => Promise<SuiteSetupResult>;
+}
+
+type FileEntry = readonly [filePath: string, content: string];
+
+async function writeFilesInBatches(entries: readonly FileEntry[], batchSize = 100): Promise<void> {
   for (let i = 0; i < entries.length; i += batchSize) {
     const batch = entries.slice(i, i + batchSize);
     await Promise.all(batch.map(([filePath, content]) => fs.writeFile(filePath, content)));
   }
 }
 
-async function setupMarkdownSuite(suiteDir, repoRoot, pageCount) {
+async function setupMarkdownSuite(
+  suiteDir: string,
+  repoRoot: string,
+  pageCount: number,
+): Promise<SuiteSetupResult> {
   const pagesDir = path.join(suiteDir, "src", "pages");
   const postsDir = path.join(pagesDir, "posts");
   const layoutsDir = path.join(suiteDir, "src", "layouts");
@@ -89,7 +108,7 @@ This synthetic site contains ${pageCount} generated Markdown pages.
     fs.writeFile(path.join(pagesDir, "index.md"), indexPage),
   ]);
 
-  const postEntries = [];
+  const postEntries: FileEntry[] = [];
 
   for (let i = 1; i <= pageCount; i += 1) {
     const slug = `post-${String(i).padStart(4, "0")}`;
@@ -142,7 +161,10 @@ Paragraph closing out benchmark page ${i} with consistent text size across runs 
   };
 }
 
-async function setupWccPrerenderSuite(suiteDir, _repoRoot, pageCount) {
+async function setupWccPrerenderSuite(
+  suiteDir: string,
+  pageCount: number,
+): Promise<SuiteSetupResult> {
   const pagesDir = path.join(suiteDir, "src", "pages");
   const itemsDir = path.join(pagesDir, "items");
   const layoutsDir = path.join(suiteDir, "src", "layouts");
@@ -298,7 +320,7 @@ customElements.define("bench-footer", BenchFooter);
     fs.writeFile(path.join(pagesDir, "index.html"), indexHtml),
   ]);
 
-  const pageEntries = [];
+  const pageEntries: FileEntry[] = [];
 
   for (let i = 1; i <= pageCount; i += 1) {
     const slug = `item-${String(i).padStart(3, "0")}`;
@@ -322,7 +344,7 @@ customElements.define("bench-footer", BenchFooter);
   };
 }
 
-function generateUtilityCss(ruleCount) {
+function generateUtilityCss(ruleCount: number): string {
   const rules = [
     ".surface-pattern { background-image: url('../assets/pattern.svg'); background-repeat: repeat; }",
   ];
@@ -344,7 +366,7 @@ function generateUtilityCss(ruleCount) {
   return `${rules.join("\n")}\n`;
 }
 
-async function setupFullstackSsrSuite(suiteDir) {
+async function setupFullstackSsrSuite(suiteDir: string): Promise<SuiteSetupResult> {
   const pagesDir = path.join(suiteDir, "src", "pages");
   const reportsDir = path.join(pagesDir, "reports");
   const docsDir = path.join(pagesDir, "docs");
@@ -367,7 +389,7 @@ async function setupFullstackSsrSuite(suiteDir) {
     fs.mkdir(assetsDir, { recursive: true }),
   ]);
 
-  const files = [];
+  const files: FileEntry[] = [];
 
   files.push([path.join(suiteDir, "package.json"), JSON.stringify({ type: "module" }, null, 2)]);
 
@@ -578,7 +600,7 @@ export function computeSummary(items = CATALOG_ITEMS) {
   ]);
 
   // Shared Web Components & browser entry scripts (exercises Rollup client code-splitting)
-  const componentDefinitions = [
+  const componentDefinitions: readonly FileEntry[] = [
     [
       "header.js",
       `import { slugify } from "../lib/format.js";
@@ -1021,7 +1043,7 @@ export async function handler(request) {
   };
 }
 
-const SUITES = [
+const SUITES: readonly SuiteDefinition[] = [
   {
     id: "markdown-500",
     label: "Markdown (500 pages)",
@@ -1040,8 +1062,7 @@ const SUITES = [
     id: "wcc-prerender",
     label: "WCC Prerender + Bundle (100 pages)",
     description: "100 HTML pages with 3 WCC custom elements and shared CSS/JS bundling",
-    setup: (workRoot, repoRoot) =>
-      setupWccPrerenderSuite(path.join(workRoot, "wcc-prerender"), repoRoot, 100),
+    setup: (workRoot) => setupWccPrerenderSuite(path.join(workRoot, "wcc-prerender"), 100),
   },
   {
     id: "fullstack-ssr",
@@ -1062,7 +1083,7 @@ const SUITES = [
   },
 ];
 
-function resolveSuites(suiteFilter) {
+function resolveSuites(suiteFilter?: readonly string[]): readonly SuiteDefinition[] {
   if (!suiteFilter || suiteFilter.length === 0) {
     return SUITES;
   }

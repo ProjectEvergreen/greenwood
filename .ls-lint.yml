@@ -1,5 +1,6 @@
 ls:
   .js: lowercase
+  .ts: lowercase
   .json: lowercase
   .css: lowercase
   .html: lowercase

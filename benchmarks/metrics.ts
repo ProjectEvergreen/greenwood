@@ -4,7 +4,85 @@ import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 
-function runBuild({ repoRoot, cwd, benchOutputPath }) {
+export type PhaseTimings = Record<string, number>;
+
+export interface RunResult {
+  wallMs: number;
+  phases: PhaseTimings | null;
+  peakRssBytes: number | null;
+}
+
+export interface OutputStats {
+  totalBytes: number;
+  fileCount: number;
+  htmlBytes: number;
+  jsBytes: number;
+  cssBytes: number;
+}
+
+export interface NumericSummary {
+  median: number;
+  mean: number;
+  min: number;
+  max: number;
+  stddev: number;
+}
+
+export interface SuiteSummary {
+  wallMs: NumericSummary | null;
+  peakRssBytes: NumericSummary | null;
+  phases: Record<string, NumericSummary> | null;
+}
+
+export interface SuiteReport {
+  id: string;
+  label: string;
+  description: string;
+  summary: SuiteSummary;
+  output: OutputStats;
+  runs: RunResult[];
+}
+
+export interface GitMetadata {
+  sha: string;
+  fullSha: string;
+  branch: string;
+}
+
+export interface EnvironmentMetadata {
+  node: string;
+  platform: NodeJS.Platform;
+  arch: string;
+  cpuModel: string;
+  cpuCount: number;
+  timestamp: string;
+}
+
+export interface BenchmarkReport {
+  label: string;
+  interleaved?: boolean;
+  runs: number;
+  warmup: number;
+  git: GitMetadata;
+  environment: EnvironmentMetadata;
+  suites: Record<string, SuiteReport>;
+}
+
+interface RawBenchMetrics {
+  phases?: PhaseTimings;
+  memory?: {
+    rssBytes?: number;
+    maxRssBytes?: number;
+  };
+}
+
+export interface RunBuildOptions {
+  repoRoot: string;
+  cwd: string;
+  benchOutputPath: string;
+}
+
+function runBuild({ repoRoot, cwd, benchOutputPath }: RunBuildOptions): Promise<RunResult> {
   const cliBin = path.join(repoRoot, "packages", "cli", "src", "bin.js");
 
   return new Promise((resolve, reject) => {
@@ -24,10 +102,10 @@ function runBuild({ repoRoot, cwd, benchOutputPath }) {
     let stderr = "";
     let stdout = "";
 
-    child.stdout.on("data", (chunk) => {
+    child.stdout.on("data", (chunk: Buffer) => {
       stdout += chunk.toString();
     });
-    child.stderr.on("data", (chunk) => {
+    child.stderr.on("data", (chunk: Buffer) => {
       stderr += chunk.toString();
     });
 
@@ -44,12 +122,12 @@ function runBuild({ repoRoot, cwd, benchOutputPath }) {
         return;
       }
 
-      let phases = null;
-      let peakRssBytes = null;
+      let phases: PhaseTimings | null = null;
+      let peakRssBytes: number | null = null;
 
       try {
         const raw = await fs.readFile(benchOutputPath, "utf-8");
-        const parsed = JSON.parse(raw);
+        const parsed = JSON.parse(raw) as RawBenchMetrics;
         phases = parsed.phases ?? null;
         peakRssBytes = parsed.memory?.maxRssBytes ?? parsed.memory?.rssBytes ?? null;
       } catch {
@@ -67,8 +145,8 @@ function runBuild({ repoRoot, cwd, benchOutputPath }) {
   });
 }
 
-async function measureOutputDir(outputDir) {
-  const stats = {
+async function measureOutputDir(outputDir: string): Promise<OutputStats> {
+  const stats: OutputStats = {
     totalBytes: 0,
     fileCount: 0,
     htmlBytes: 0,
@@ -76,7 +154,7 @@ async function measureOutputDir(outputDir) {
     cssBytes: 0,
   };
 
-  async function walk(dir) {
+  async function walk(dir: string): Promise<void> {
     const entries = await fs.readdir(dir, { withFileTypes: true });
 
     for (const entry of entries) {
@@ -107,7 +185,7 @@ async function measureOutputDir(outputDir) {
   return stats;
 }
 
-function summarizeNumbers(values) {
+function summarizeNumbers(values: number[]): NumericSummary | null {
   if (!values || values.length === 0) {
     return null;
   }
@@ -127,12 +205,14 @@ function summarizeNumbers(values) {
   };
 }
 
-function summarizeRuns(runs) {
+function summarizeRuns(runs: RunResult[]): SuiteSummary {
   const wallMs = summarizeNumbers(runs.map((r) => r.wallMs));
-  const rssValues = runs.map((r) => r.peakRssBytes).filter((v) => typeof v === "number");
+  const rssValues = runs
+    .map((r) => r.peakRssBytes)
+    .filter((v): v is number => typeof v === "number");
   const peakRssBytes = summarizeNumbers(rssValues);
 
-  const phaseNames = new Set();
+  const phaseNames = new Set<string>();
   for (const run of runs) {
     if (run.phases) {
       for (const name of Object.keys(run.phases)) {
@@ -141,11 +221,14 @@ function summarizeRuns(runs) {
     }
   }
 
-  const phases = {};
+  const phases: Record<string, NumericSummary> = {};
   for (const name of phaseNames) {
-    const values = runs.map((r) => r.phases?.[name]).filter((v) => typeof v === "number");
-    if (values.length > 0) {
-      phases[name] = summarizeNumbers(values);
+    const values = runs
+      .map((r) => r.phases?.[name])
+      .filter((v): v is number => typeof v === "number");
+    const summary = summarizeNumbers(values);
+    if (summary) {
+      phases[name] = summary;
     }
   }
 
@@ -156,8 +239,8 @@ function summarizeRuns(runs) {
   };
 }
 
-function getGitMetadata(repoRoot) {
-  const runGit = (args) => {
+function getGitMetadata(repoRoot: string): GitMetadata {
+  const runGit = (args: string[]): string => {
     try {
       return execFileSync("git", args, { cwd: repoRoot, encoding: "utf-8" }).trim();
     } catch {
@@ -172,7 +255,7 @@ function getGitMetadata(repoRoot) {
   };
 }
 
-function getEnvironmentMetadata() {
+function getEnvironmentMetadata(): EnvironmentMetadata {
   const cpus = os.cpus();
 
   return {
@@ -185,7 +268,7 @@ function getEnvironmentMetadata() {
   };
 }
 
-function formatDuration(ms) {
+function formatDuration(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) {
     return "—";
   }
@@ -197,7 +280,7 @@ function formatDuration(ms) {
   return `${Math.round(ms)}ms`;
 }
 
-function formatBytes(bytes) {
+function formatBytes(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined) {
     return "—";
   }
