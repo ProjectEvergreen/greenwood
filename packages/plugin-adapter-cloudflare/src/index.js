@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { getDynamicPages } from "@greenwood/cli/src/lib/graph-utils.js";
-import { getSegmentGroupName } from "@greenwood/cli/src/lib/url-utils.js";
+import { escapePatternSyntax, getSegmentGroupName } from "@greenwood/cli/src/lib/url-utils.js";
 import { resolveWranglerConfig } from "./wrangler-config.js";
 
 const ISOLATION_BINDING = "GREENWOOD_ISOLATION";
@@ -283,7 +283,9 @@ async function cloudflareAdapter(compilation, options) {
       .relative(fileURLToPath(functionsDir), fileURLToPath(moduleUrl))
       .split(path.sep)
       .join("/");
-    const pathname = entry.segment ? `${basePath}${entry.segment.pathname}` : route;
+    const pathname = entry.segment
+      ? `${basePath}${entry.segment.pathname}`
+      : escapePatternSyntax(route);
 
     routes.push({
       pathname: pathname.replace(/\/$/, "") || "/",
