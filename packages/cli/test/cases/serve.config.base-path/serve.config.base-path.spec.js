@@ -14,6 +14,7 @@
  *   staticRouter: true,
  *   devServer: {
  *     proxy: {
+ *       "/backend": `http://localhost:${process.env.__GWD_TEST_PROXY_PORT__}`,
  *       "/posts": "https://jsonplaceholder.typicode.com",
  *     },
  *   },
@@ -53,6 +54,7 @@ import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js
 import { Runner } from "gallinago";
 import { fileURLToPath } from "node:url";
 import { stopServer } from "../../../../../test/server.js";
+import { runProxyTests, startProxyHost, stopProxyHost } from "../../../../../test/proxy-test.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Base Path Configuration";
@@ -62,6 +64,7 @@ describe("Serve Greenwood With: ", function () {
   let hostname;
   const basePath = "/my-path";
   let runner;
+  let proxyHost;
   let startupUrl;
 
   before(function () {
@@ -73,6 +76,7 @@ describe("Serve Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
+      proxyHost = await startProxyHost();
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
@@ -415,6 +419,8 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
+    runProxyTests(LABEL, basePath);
+
     // https://github.com/ProjectEvergreen/greenwood/issues/1945
     describe("Serve command with a source plugin page", function () {
       let response = {};
@@ -622,6 +628,7 @@ describe("Serve Greenwood With: ", function () {
 
   after(async function () {
     await stopServer(runner);
+    await stopProxyHost(proxyHost);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

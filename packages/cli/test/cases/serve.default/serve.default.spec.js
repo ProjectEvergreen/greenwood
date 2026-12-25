@@ -12,6 +12,7 @@
  * {
  *   devServer: {
  *    proxy: {
+ *      "/backend": `http://localhost:${process.env.__GWD_TEST_PROXY_PORT__}`,
  *      '/post': 'https://jsonplaceholder.typicode.com',
  *      '/api': 'https://jsonplaceholder.typicode.com'
  *    }
@@ -50,6 +51,7 @@ import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { startServer, stopServer } from "../../../../../test/server.js";
+import { runProxyTests, startProxyHost, stopProxyHost } from "../../../../../test/proxy-test.js";
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "Default Greenwood Configuration and Workspace";
@@ -57,6 +59,7 @@ describe("Serve Greenwood With: ", function () {
   const outputUrl = new URL("./", import.meta.url);
   let hostname;
   let runner;
+  let proxyHost;
 
   before(function () {
     this.context = {
@@ -67,6 +70,7 @@ describe("Serve Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
+      proxyHost = await startProxyHost();
       await runner.setup(outputUrl);
       await runner.runCommand(cliUrl, { args: "build" });
 
@@ -101,6 +105,8 @@ describe("Serve Greenwood With: ", function () {
       });
     });
 
+    runProxyTests(LABEL);
+
     // proxies to https://jsonplaceholder.typicode.com/posts via greenwood.config.js
     describe("Serve command with dev proxy", function () {
       let response = {};
@@ -134,8 +140,8 @@ describe("Serve Greenwood With: ", function () {
         data = await response.clone().json();
       });
 
-      it("should return a 200 status", function (done) {
-        expect(response.status).to.equal(200);
+      it("should return the 404 status from the proxied host", function (done) {
+        expect(response.status).to.equal(404);
         done();
       });
 
@@ -600,6 +606,7 @@ describe("Serve Greenwood With: ", function () {
 
   after(async function () {
     await stopServer(runner);
+    await stopProxyHost(proxyHost);
     await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });

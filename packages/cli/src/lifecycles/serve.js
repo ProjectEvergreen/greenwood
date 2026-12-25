@@ -6,6 +6,8 @@ import { koaBody } from "koa-body";
 import {
   checkResourceExists,
   mergeResponse,
+  setKoaResponseHeaders,
+  transformKoaHeadersIntoStandardHeaders,
   transformKoaRequestIntoStandardRequest,
   requestAsObject,
 } from "../lib/resource-utils.js";
@@ -18,6 +20,51 @@ import { Readable } from "node:stream";
 import { Worker } from "node:worker_threads";
 import { getMatchingPageByRoute, isStaticPage, shouldPrerender } from "../lib/graph-utils.js";
 import { executePageScripts } from "./prerender.js";
+
+// TODO devServer.proxy is not really just for dev, should it be renamed?
+//
+// Forwards requests that match a devServer.proxy entry before anything else reads the request body or
+// changes the response, so that both sides of the proxy get what the other one sent.
+function proxyRequests(compilation) {
+  // not available to the server used for prerendering during a build
+  const proxyPlugin = compilation.config.plugins
+    .find((plugin) => plugin.name === "plugin-dev-proxy")
+    ?.provider(compilation);
+
+  return async (ctx, next) => {
+    let isProxied = false;
+
+    try {
+      const url = new URL(`http://localhost:${compilation.config.port}${ctx.url}`);
+
+      isProxied = Boolean(await proxyPlugin?.shouldServe(url));
+
+      if (isProxied) {
+        const { method, header } = ctx.request;
+        const request = new Request(url, {
+          method,
+          headers: header,
+          body: ["GET", "HEAD"].includes(method) ? null : Readable.toWeb(ctx.req),
+          duplex: "half",
+        });
+        const response = await proxyPlugin.serve(url, request);
+
+        // HEAD requests, and statuses like 204 and 304, don't have a body
+        ctx.body = response.body ? Readable.fromWeb(response.body) : null;
+        ctx.status = response.status;
+        ctx.message = response.statusText;
+        setKoaResponseHeaders(ctx, response.headers);
+      }
+    } catch (e) {
+      ctx.status = 500;
+      console.error(e);
+    }
+
+    if (!isProxied) {
+      await next();
+    }
+  };
+}
 
 async function getDevServer(compilation) {
   const app = new Koa();
@@ -38,6 +85,7 @@ async function getDevServer(compilation) {
       }),
   ];
 
+  app.use(proxyRequests(compilation));
   app.use(koaBody());
 
   // resolve urls to `file://` paths if applicable, otherwise default is `http://`
@@ -87,9 +135,7 @@ async function getDevServer(compilation) {
       ctx.body = response.body ? Readable.from(response.body) : "";
       ctx.status = response.status;
       ctx.message = response.statusText;
-      response.headers.forEach((value, key) => {
-        ctx.set(key, value);
-      });
+      setKoaResponseHeaders(ctx, response.headers);
     } catch (e) {
       ctx.status = 500;
       console.error(e);
@@ -107,7 +153,7 @@ async function getDevServer(compilation) {
       const initResponse = new Response(status === 204 ? null : ctx.body, {
         statusText: message,
         status,
-        headers: new Headers(header),
+        headers: transformKoaHeadersIntoStandardHeaders(header),
       });
 
       // we explicitly use "async" reduce here to avoid race conditions / Body consumed errors
@@ -131,9 +177,7 @@ async function getDevServer(compilation) {
 
       ctx.body = response.body ? Readable.from(response.body) : "";
       ctx.message = response.statusText;
-      response.headers.forEach((value, key) => {
-        ctx.set(key, value);
-      });
+      setKoaResponseHeaders(ctx, response.headers);
     } catch (e) {
       ctx.status = 500;
       console.error(e);
@@ -151,7 +195,7 @@ async function getDevServer(compilation) {
       const initResponse = new Response(status === 204 ? null : ctx.body, {
         statusText: message,
         status,
-        headers: new Headers(header),
+        headers: transformKoaHeadersIntoStandardHeaders(header),
       });
 
       // we explicitly use "async" reduce here to avoid race conditions / Body consumed errors
@@ -175,9 +219,7 @@ async function getDevServer(compilation) {
 
       ctx.body = response.body ? Readable.from(response.body) : "";
       ctx.message = response.statusText;
-      response.headers.forEach((value, key) => {
-        ctx.set(key, value);
-      });
+      setKoaResponseHeaders(ctx, response.headers);
     } catch (e) {
       ctx.status = 500;
       console.error(e);
@@ -236,7 +278,7 @@ async function getDevServer(compilation) {
       const response = new Response(ctx.body, {
         statusText: message,
         status,
-        headers: new Headers(header),
+        headers: transformKoaHeadersIntoStandardHeaders(header),
       }).clone();
       const splitResponse = response.clone();
       const contents = await splitResponse.text();
@@ -255,9 +297,7 @@ async function getDevServer(compilation) {
         ctx.body = Readable.from(response.body);
         ctx.set("Etag", etagHash);
         ctx.message = response.statusText;
-        response.headers.forEach((value, key) => {
-          ctx.set(key, value);
-        });
+        setKoaResponseHeaders(ctx, response.headers);
       }
     }
   });
@@ -293,7 +333,7 @@ async function getStaticServer(compilation, composable) {
         });
         const initResponse = new Response(ctx.body, {
           status: ctx.response.status,
-          headers: new Headers(ctx.response.header),
+          headers: transformKoaHeadersIntoStandardHeaders(ctx.response.header),
         });
 
         let response = initResponse;
@@ -307,9 +347,7 @@ async function getStaticServer(compilation, composable) {
           ctx.body = Readable.from(response.body);
           ctx.status = response.status;
           ctx.message = response.statusText;
-          response.headers.forEach((value, key) => {
-            ctx.set(key, value);
-          });
+          setKoaResponseHeaders(ctx, response.headers);
         }
       } else {
         ctx.body = "Not Found";
@@ -325,39 +363,7 @@ async function getStaticServer(compilation, composable) {
     await next();
   });
 
-  // TODO devServer.proxy is not really just for dev
-  // should it be renamed?  should this be a middleware?
-  app.use(async (ctx, next) => {
-    try {
-      const url = new URL(`http://localhost:${compilation.config.port}${ctx.url}`);
-      const request = new Request(url, {
-        method: ctx.request.method,
-        headers: ctx.request.header,
-      });
-
-      if (compilation.config.devServer.proxy) {
-        const proxyPlugin = standardResourcePlugins
-          .find((plugin) => plugin.name === "plugin-dev-proxy")
-          .provider(compilation);
-
-        if (await proxyPlugin.shouldServe(url, request)) {
-          const response = await proxyPlugin.serve(url, request);
-
-          ctx.body = Readable.from(response.body);
-          ctx.status = response.status;
-          response.headers.forEach((value, key) => {
-            ctx.set(key, value);
-          });
-          ctx.message = response.statusText;
-        }
-      }
-    } catch (e) {
-      ctx.status = 500;
-      console.error(e);
-    }
-
-    await next();
-  });
+  app.use(proxyRequests(compilation));
 
   // resolve pages / SPAs last
   app.use(async (ctx, next) => {
@@ -534,9 +540,7 @@ async function getHybridServer(compilation) {
         ctx.status = status;
         ctx.message = statusText;
 
-        headers.forEach((value, key) => {
-          ctx.set(key, value);
-        });
+        setKoaResponseHeaders(ctx, headers);
       }
     } catch (e) {
       ctx.status = 500;

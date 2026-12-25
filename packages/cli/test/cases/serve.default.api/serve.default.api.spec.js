@@ -84,6 +84,14 @@ describe("Serve Greenwood With: ", function () {
         expect(data.message).to.equal(`Hello ${name}!!!`);
         done();
       });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1957
+      it("should return each Set-Cookie header separately", function () {
+        expect(response.headers.getSetCookie()).to.deep.equal([
+          "a=1; Expires=Wed, 21 Oct 2099 07:28:00 GMT",
+          "b=2",
+        ]);
+      });
     });
 
     describe('Serve command with API specific behaviors for an HTML ("fragment") API', function () {
@@ -117,6 +125,14 @@ describe("Serve Greenwood With: ", function () {
       it("should return the correct response body", function (done) {
         expect(body).to.contain(`<h1>Hello ${name}!!!</h1>`);
         done();
+      });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1957
+      it("should return each Set-Cookie header separately", function () {
+        expect(response.headers.getSetCookie()).to.deep.equal([
+          "a=1; Expires=Wed, 21 Oct 2099 07:28:00 GMT",
+          "b=2",
+        ]);
       });
     });
 
