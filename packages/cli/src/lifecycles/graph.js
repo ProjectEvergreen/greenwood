@@ -31,9 +31,13 @@ function getLabelFromRoute(_route) {
     .join(" ");
 }
 
+// only remove the trailing extension, e.g. products.json.js -> products.json
+function removeFileExtension(pathname, extension) {
+  return pathname.endsWith(`.${extension}`) ? pathname.slice(0, -(extension.length + 1)) : pathname;
+}
+
 function getIdFromRelativePathPath(relativePathPath, extension) {
-  return relativePathPath
-    .replace(`.${extension}`, "")
+  return removeFileExtension(relativePathPath, extension)
     .replace("./", "")
     .replace(/\//g, "-")
     .replace("[", "-")
@@ -149,7 +153,7 @@ const generateGraph = async (compilation) => {
         const isStatic = isCustom === "static" || extension === "html";
         const isDynamic = isCustom === "dynamic" || extension === "js" || extension === "ts";
         const isPage = isStatic || isDynamic;
-        let route = `${relativePagePath.replace(".", "").replace(`.${extension}`, "")}`;
+        let route = removeFileExtension(relativePagePath.replace(".", ""), extension);
         let fileContents;
 
         if (isApiRoute) {
@@ -179,16 +183,17 @@ const generateGraph = async (compilation) => {
               getIdFromRelativePathPath(relativePagePath, extension).replace("api-", ""),
             ),
             pageHref: new URL(relativePagePath, pagesDir).href,
-            outputHref: new URL(relativePagePath, outputDir).href.replace(`.${extension}`, ".js"),
+            outputHref: `${removeFileExtension(new URL(relativePagePath, outputDir).href, extension)}.js`,
             route: `${basePath}${route}`,
             isolation,
             segment:
               dynamicRoute.indexOf(":") > 0 ? { key: segmentKey, pathname: dynamicRoute } : null,
           });
         } else if (isPage) {
-          let root = filename
-            .split("/")
-            [filename.split("/").length - 1].replace(`.${extension}`, "");
+          let root = removeFileExtension(
+            filename.split("/")[filename.split("/").length - 1],
+            extension,
+          );
           // should we even have a default page layout?
           // https://github.com/ProjectEvergreen/greenwood/issues/1271
           let layout = "page";

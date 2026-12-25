@@ -26,6 +26,7 @@
  *     blog/
  *       first-post.js
  *       index.js
+ *     feed.json.js
  *     index.js
  *     post.js
  *     users.js (isolation = true)
@@ -489,6 +490,46 @@ describe("Serve Greenwood With: ", function () {
         );
 
         expect(contents).to.contain("node:assert/strict");
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1990
+    describe("Serve command with HTML route response for a page named feed.json.js", function () {
+      let response;
+      let dom;
+      let feedPageGraphData;
+
+      before(async function () {
+        const graph = JSON.parse(
+          await fs.promises.readFile(new URL("public/graph.json", outputUrl), "utf-8"),
+        );
+
+        response = await fetch(`${hostname}/feed.json/`);
+        dom = new JSDOM(await response.clone().text());
+        feedPageGraphData = graph.find((page) => page.pageHref.endsWith("/feed.json.js"));
+      });
+
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
+      it("should have the expected output for the page", function () {
+        const headings = dom.window.document.querySelectorAll("body > h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("feed.json");
+      });
+
+      it("should have the expected id and route in the graph", function () {
+        expect(feedPageGraphData.id).to.equal("feed.json");
+        expect(feedPageGraphData.route).to.equal("/feed.json/");
+      });
+
+      it("should have the expected bundled SSR output for the page entry point", function () {
+        const { outputHref } = feedPageGraphData;
+
+        expect(outputHref).to.equal(new URL("public/feed.json.route.js", outputUrl).href);
+        expect(fs.existsSync(new URL(outputHref))).to.equal(true);
       });
     });
 
