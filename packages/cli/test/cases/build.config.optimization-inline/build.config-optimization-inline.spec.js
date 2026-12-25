@@ -143,29 +143,39 @@ describe("Build Greenwood With: ", function () {
 
       // https://github.com/ProjectEvergreen/greenwood/issues/717
       describe("Source maps for inlined scripts on a nested page", function () {
-        let mapUrls;
+        let nested;
 
         before(async function () {
-          const nested = await JSDOM.fromFile(
+          nested = await JSDOM.fromFile(
             fileURLToPath(new URL("blog/index.html", this.context.publicDir)),
           );
-
-          mapUrls = Array.from(nested.window.document.querySelectorAll("head script"))
-            .map((tag) => tag.textContent.match(/\/\/# sourceMappingURL=(\S+)\s*$/)?.[1])
-            .filter(Boolean)
-            .map((url) => new URL(url, "http://localhost/blog/").pathname);
         });
 
-        it("should resolve each source map to a file that includes its source content", async function () {
-          expect(mapUrls.length).to.be.greaterThan(0);
+        async function getSourcesContent(publicDir, code) {
+          const script = Array.from(nested.window.document.querySelectorAll("head script")).find(
+            (tag) => tag.textContent.includes(code),
+          );
+          const url = script.textContent.match(/\/\/# sourceMappingURL=(\S+)\s*$/)[1];
+          const { pathname } = new URL(url, "http://localhost/blog/");
+          const map = JSON.parse(await fs.readFile(new URL(`.${pathname}`, publicDir), "utf-8"));
 
-          for (const pathname of mapUrls) {
-            const map = JSON.parse(
-              await fs.readFile(new URL(`.${pathname}`, this.context.publicDir), "utf-8"),
-            );
+          return map.sourcesContent.join("");
+        }
 
-            expect(map.sourcesContent[0]).to.not.be.empty;
-          }
+        it("should not contain any <script> tags with a src", function () {
+          expect(nested.window.document.querySelectorAll("head script[src]").length).to.equal(0);
+        });
+
+        it("should have a valid source map for the inlined external script", async function () {
+          const sources = await getSourcesContent(this.context.publicDir, "app-header");
+
+          expect(sources).to.contain("class HeaderComponent");
+        });
+
+        it("should have a valid source map for the original inline script", async function () {
+          const sources = await getSourcesContent(this.context.publicDir, "nested page");
+
+          expect(sources).to.contain('console.log("nested page")');
         });
       });
 
