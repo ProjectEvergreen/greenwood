@@ -23,6 +23,7 @@
  *   pages/
  *     about.html
  *     index.html
+ *     no-tags.html
  *   scripts/
  *     app-layout.js
  *     page-layout.js
@@ -201,6 +202,39 @@ describe("Develop Greenwood With: ", function () {
         );
 
         expect(sharedLinks.length).to.equal(1);
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1961
+    describe("a page with NO <html>, <head> or <body> tags, using pages/no-tags.html", function () {
+      let contents;
+      let noTagsDom;
+
+      before(async function () {
+        const noTagsResponse = await fetch(`${hostname}/no-tags/`, {
+          headers: {
+            accept: "text/html",
+          },
+        });
+
+        contents = await noTagsResponse.text();
+        noTagsDom = new JSDOM(contents);
+      });
+
+      it("should have the expected <title> in the <head>", function () {
+        expect(noTagsDom.window.document.title).to.equal("No Tags Page");
+      });
+
+      it("should have one doctype and one <title> tag", function () {
+        expect(contents.match(/<!doctype/gi).length).to.equal(1);
+        expect(contents.match(/<title/g).length).to.equal(1);
+      });
+
+      it("should have the expected content in the page layout outlet", function () {
+        const headings = noTagsDom.window.document.querySelectorAll("body > .page-layout > h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("No tags page");
       });
     });
   });

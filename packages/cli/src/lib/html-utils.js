@@ -1,4 +1,5 @@
 import { parse, HTMLElement, TextNode } from "node-html-parser";
+import { parse as parseDocument } from "parse5";
 
 // Parse HTML while preserving comments, whitespace, and raw-text contents.
 function parseHtml(contents) {
@@ -6,6 +7,53 @@ function parseHtml(contents) {
     comment: true,
     blockTextElements: { script: true, style: true, textarea: true, title: true },
   });
+}
+
+// Parse a page, adding the <html>, <head> and <body> tags a browser would infer when a document omits them.
+// parse5 only decides where the head and body start and end, the markup itself is kept as authored.
+// Fragments, meaning no doctype and none of those tags, are not documents and are left alone.
+// https://html.spec.whatwg.org/multipage/syntax.html#optional-tags
+function parseHtmlDocument(contents) {
+  const root = parseHtml(contents);
+  const hasAllTags = root.querySelector("head") && root.querySelector("body");
+
+  if (hasAllTags || !/<(!doctype|html|head|body)\b/i.test(contents)) {
+    return root;
+  }
+
+  const document = parseDocument(contents, { sourceCodeLocationInfo: true });
+  const html = document.childNodes.find((node) => node.nodeName === "html");
+  const head = html.childNodes.find((node) => node.nodeName === "head");
+  const body = html.childNodes.find((node) => node.nodeName === "body");
+  const isDocument =
+    document.childNodes.some((node) => node.nodeName === "#documentType") ||
+    [html, head, body].some((node) => node?.sourceCodeLocation);
+
+  // <frameset> documents have no <body>
+  if (!isDocument || !body) {
+    return root;
+  }
+
+  const getSource = ({ startOffset, endOffset }) => contents.slice(startOffset, endOffset);
+  const getStartTag = (node) =>
+    node.sourceCodeLocation?.startTag
+      ? getSource(node.sourceCodeLocation.startTag)
+      : `<${node.nodeName}>`;
+  const headContents = head.childNodes.map((node) => getSource(node.sourceCodeLocation)).join("");
+  const bodyStart =
+    body.sourceCodeLocation?.startTag.endOffset ??
+    Math.min(
+      contents.length,
+      ...body.childNodes.map((node) => node.sourceCodeLocation.startOffset),
+    );
+  const bodyEnd =
+    body.sourceCodeLocation?.endTag?.startOffset ??
+    html.sourceCodeLocation?.endTag?.startOffset ??
+    contents.length;
+
+  return parseHtml(
+    `${getStartTag(html)}<head>${headContents}</head>${getStartTag(body)}${contents.slice(bodyStart, bodyEnd)}</body></html>`,
+  );
 }
 
 // Assign raw text without reparsing JavaScript, CSS, or replacement tokens as HTML.
@@ -58,4 +106,11 @@ function removeOptimizationAttributes(contents) {
   return root.toString();
 }
 
-export { parseHtml, setHtmlText, createHtmlElement, insertHtml, removeOptimizationAttributes };
+export {
+  parseHtml,
+  parseHtmlDocument,
+  setHtmlText,
+  createHtmlElement,
+  insertHtml,
+  removeOptimizationAttributes,
+};

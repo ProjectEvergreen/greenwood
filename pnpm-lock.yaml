@@ -386,6 +386,9 @@ importers:
       node-html-parser:
         specifier: ^9.0.23
         version: 9.0.23
+      parse5:
+        specifier: ^7.2.1
+        version: 7.3.0
       rollup:
         specifier: ^4.59.0
         version: 4.71.1
