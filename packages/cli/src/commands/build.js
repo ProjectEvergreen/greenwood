@@ -9,6 +9,7 @@ import {
 } from "../lifecycles/prerender.js";
 import { getPrerenderPages, getStaticPages, shouldStaticExport } from "../lib/graph-utils.js";
 import { listenOnAvailablePort } from "../lib/server-utils.js";
+import { measurePhase } from "../lib/bench-utils.js";
 
 const runProductionBuild = async (compilation) => {
   const { activeContent, plugins } = compilation.config;
@@ -88,25 +89,27 @@ const runProductionBuild = async (compilation) => {
 
   // Generate all static pages that emit HTML.
   // This also provides the input HTML consumed by the worker prerenderer in the next phase.
-  await staticRenderCompilation(compilation, staticRenderPages);
+  await measurePhase("staticRender", () => staticRenderCompilation(compilation, staticRenderPages));
 
   // Execute browser JavaScript for opted-in pages.
   // Runtime SSR pages are not written here as their prerendered application shells are created later while bundling their route handlers.
   if (prerenderPages.length > 0) {
-    if (prerenderPlugin.executeModuleUrl) {
-      await preRenderCompilationWorker(compilation, prerenderPlugin);
-    } else {
-      await preRenderCompilationCustom(compilation, prerenderPlugin);
-    }
+    await measurePhase("prerender", async () => {
+      if (prerenderPlugin.executeModuleUrl) {
+        await preRenderCompilationWorker(compilation, prerenderPlugin);
+      } else {
+        await preRenderCompilationCustom(compilation, prerenderPlugin);
+      }
+    });
   }
 
   console.info("success, done generating all pages!");
 
-  await bundleCompilation(compilation);
-  await copyAssets(compilation);
+  await measurePhase("bundle", () => bundleCompilation(compilation));
+  await measurePhase("copy", () => copyAssets(compilation));
 
   if (adapterPlugin) {
-    await adapterPlugin();
+    await measurePhase("adapter", () => adapterPlugin());
   }
 };
 

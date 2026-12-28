@@ -299,6 +299,52 @@ Test cases that exercise custom loaders for SSR and pre-rendering use cases will
 
 In some cases tests may actually check for specific build output contents to confirm certain operations like custom bundling or linking operations within the Greenwood build process worked as expected.  Keep in mind that if you change these contents as part of a test, and then Prettier formatting is run, the results may change and the test cases may fail, so just make sure to double check these contents with formatting applied first.
 
+## Benchmarking
+
+Build benchmarks live in [_benchmarks/_](./benchmarks) and measure wall-clock time, build lifecycle phase timings, peak memory (RSS), and output size across five suites:
+
+- `markdown-500` - 500 generated Markdown pages with frontmatter, a shared layout, and `@greenwood/plugin-markdown`
+- `markdown-1000` - 1,000 generated Markdown pages to track static build scaling
+- `wcc-prerender` - 100 HTML pages with Shadow DOM custom elements prerendered via WCC and bundled with Rollup
+- `fullstack-ssr` - 12 SSR pages, 10 API routes, 20 static pages, 8 Web Components, and multi-file CSS `@import` bundling
+- `www` - Full build of the Greenwood docs site in [_www/_](./www)
+
+### Running Benchmarks
+
+Run all suites from the repository root (defaults to 1 warmup and 3 measured runs per suite):
+
+```shell
+$ pnpm run bench
+```
+
+Filter to specific suites, adjust iteration counts, or write JSON output to _benchmarks/results/_:
+
+```shell
+$ node benchmarks/run.ts --suites markdown-500,fullstack-ssr --runs 3 --output benchmarks/results/head.json
+```
+
+Synthetic suites are generated into _benchmarks/.work/_ and removed after each run (pass `--keep` to leave the generated source and build output on disk for inspection). Saved JSON reports under _benchmarks/results/_ are gitignored and preserved across runs.
+
+> 🗒️ _Peak RSS measures the Greenwood Node.js process and does not include separate Chromium processes launched by Puppeteer (such as in the `www` suite)._
+
+### Comparing Runs
+
+Compare two saved JSON reports:
+
+```shell
+$ pnpm run bench:compare --base benchmarks/results/base.json --head benchmarks/results/head.json
+```
+
+To run an interleaved A/B comparison between two local checkouts or worktrees (which reduces machine variance):
+
+```shell
+$ node benchmarks/ab.ts --base-dir /path/to/base --head-dir /path/to/head --runs 3
+```
+
+### Pull Request Benchmarks
+
+Adding the `benchmark` label to a pull request triggers the [Benchmarks](./.github/workflows/benchmark.yml) workflow, which runs an interleaved A/B comparison of the PR's prospective merge commit (`refs/pull/<N>/merge`) against its base commit on the same runner. Once complete, [Benchmark PR Comment](./.github/workflows/benchmark-comment.yml) verifies the PR revision and renders/posts a summary comment from the validated JSON results. You can also run it manually from the Actions tab via `workflow_dispatch`.
+
 ## Dependency Management
 
 Run `pnpm add` or `pnpm remove` in the package directory, or use `--filter` from the repository root to select a workspace package.
