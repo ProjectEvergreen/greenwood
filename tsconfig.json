@@ -4,14 +4,15 @@
     "module": "preserve",
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
     "checkJs": true,
     "experimentalDecorators": true,
     "skipLibCheck": true,
-    "types": ["mocha"]
+    "types": ["mocha", "node"]
   },
-  "include": ["./packages/*/src/types/*.d.ts", "./*.ts"],
+  "include": ["./packages/*/src/types/*.d.ts", "./*.ts", "./scripts/release/*.ts"],
   "exclude": [
     "public/",
     "./packages/cli/test/cases/develop.config.polyfills-import-attributes/src/components/hero.js",

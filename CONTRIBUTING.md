@@ -381,41 +381,29 @@ The [structure](https://github.com/ProjectEvergreen/greenwood/tree/master/packag
 
 Greenwood uses Lerna to version all packages together.  Our [Lerna configuration](./lerna.json) uses pnpm to discover the workspaces listed in [_pnpm-workspace.yaml_](./pnpm-workspace.yaml).  The _www_ workspace gets the same version bump but stays private.
 
-Run the following commands from the root of the repo.  Before publishing, make sure you're logged into **npm** locally and have 2FA access.
+### Prepare and Publish a Release
 
-### Dry Run
+1. In **Actions → Prepare Release → Run workflow**, select `master` and the version bump.  Run one release at a time.
+1. Open the release PR created by GitHub Actions.  If GitHub prompts you to select **Approve workflows to run**, this [allows the workflows to start](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow) and is separate from approving the PR.
+1. Have a maintainer check the npm dist-tag and review the full diff.  Only package versions, the version in `lerna.json` and CLI peer ranges should change.  Once the maintainer approves the PR and the required checks pass, **merging into `master` authorizes publication.**
+1. Check the **Publish** run in Actions.  It validates the merged changes, tags the merged commit, publishes missing versions via Lerna and verifies the public packages and their npm dist-tags.
 
-Use `pnpm pack` to preview the files each public package would ship at its current version.
+| Bump | Example | npm dist-tag |
+| --- | --- | --- |
+| `preminor` | `0.35.2` → `0.36.0-alpha.0` | `alpha` |
+| `prerelease` | `0.36.0-alpha.0` → `0.36.0-alpha.1` | `alpha` |
+| `minor` | `0.36.0-alpha.1` → `0.36.0` | `latest` |
+| `patch` | `0.36.0` → `0.36.1` | `latest` |
+| `major` | `0.36.1` → `1.0.0` | `latest` |
 
-```sh
-$ pnpm --filter '@greenwood/*' pack --dry-run
-```
+[Prepare Release](./.github/workflows/prepare-release.yml) runs Lerna's fixed version bump.  The root `version` hook sets each plugin's `@greenwood/cli` peer to the current alpha (e.g. `^0.36.0-alpha.1`) or the stable minor floor (e.g. `^0.36.0` for `0.36.1`).  Development dependencies stay on `workspace:*`.
 
-To preview version changes, select a version in Lerna and **answer No** when asked to create the versions.  Answering Yes writes the changes locally.
+CI jobs skip PRs opened by `github-actions[bot]` from this repository's `release/v*` branches into `master` because the initializer's installation tests need a published CLI.  Prepare Release validates the changes before opening the PR.  Publish checks the merged changes again before tagging or publishing.  Keep unrelated edits in separate PRs so they get full CI coverage.
 
-```sh
-$ pnpm run lerna version --force-publish --no-git-tag-version --no-push
-```
+### Recovering a Release
 
-### Alpha (Pre) Release
+If preparation fails, check the workflow logs before retrying.  If publishing fails partway through, fix the cause and **re-run all jobs on the original [Publish](./.github/workflows/publish.yml) run**.  The tag must still point to the same commit.  `lerna publish from-package` skips versions already published.  If verification reports an incorrect dist-tag, check npm before retrying as skipping a version also leaves its tags unchanged.
 
-Use the `alpha` [dist-tag](https://docs.npmjs.com/cli/v8/commands/npm-dist-tag) to test a new minor release without moving `latest` on npm.
+### Local Checks
 
-```sh
-$ pnpm run lerna publish --force-publish --dist-tag alpha
-```
-
-Select **Preminor** for the first alpha (e.g. `0.36.0-alpha.0`).  For subsequent alphas, select **Custom Prerelease** and use `alpha` as the identifier.  Check the proposed version before confirming.
-
-### Standard Release
-
-**Before publishing a new stable minor release**, manually bump the `@greenwood/cli` range in each plugin's `peerDependencies`.  Lerna [doesn't update these ranges](https://github.com/lerna/lerna/issues/2402) when it bumps the workspace versions.  Patch releases don't need this step.
-
-For example, to prepare for `0.36.0`, change `^0.35.0` to `^0.36.0` and keep `workspace:*` in `devDependencies`.  Merge the peer dependency changes before publishing.
-
-Use the following command to publish to `latest` on npm.
-
-```sh
-$ pnpm run lerna publish --force-publish
-```
-
+To inspect the files each public package would ship, run `pnpm --filter '@greenwood/*' pack --dry-run` from the root of the repo.
