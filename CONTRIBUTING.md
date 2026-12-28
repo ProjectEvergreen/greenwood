@@ -400,6 +400,29 @@ Greenwood uses Lerna to version all packages together.  Our [Lerna configuration
 
 CI jobs skip PRs opened by `github-actions[bot]` from this repository's `release/v*` branches into `master` because the initializer's installation tests need a published CLI.  Prepare Release validates the changes before opening the PR.  Publish checks the merged changes again before tagging or publishing.  Keep unrelated edits in separate PRs so they get full CI coverage.
 
+### Adding a New Package
+
+Use [npm staged publishing](https://docs.npmjs.com/staged-publishing/) once to register a new `@greenwood` package.  npm creates a public `0.0.0-stage` placeholder and keeps the staged code private.  The next automated Greenwood release publishes the first version containing the package's code.
+
+1. Add the package under _packages/_ in a regular PR.  Match the version in [`lerna.json`](./lerna.json), set `publishConfig.access` to `public` and include the updated lockfile.  For plugins, use the CLI peer range described [above](#prepare-and-publish-a-release) and `workspace:*` for the CLI development dependency.
+1. After the PR merges, check out `master` **before the release version bump**.  A maintainer with npm publish access and 2FA enabled should sign in locally using npm 11.15.0 or newer.  From the new package's directory, run the following command for an alpha version (use `--tag latest` for a stable version).
+
+   ```sh
+   npm stage publish --access public --tag alpha
+   ```
+
+1. **Leave the staged version unapproved.**  For example, stage `0.36.0-alpha.0` if the release PR will bump to `0.36.0-alpha.1`.  [npm reserves the staged version](https://docs.npmjs.com/cli/v11/commands/npm-stage/), so staging the release PR's version would block Lerna from publishing it.
+1. When the next release PR is ready to merge, configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for the new package.  Select GitHub Actions, repository `ProjectEvergreen/greenwood`, workflow filename `publish.yml` and environment `npm`.  Allow direct publishing.
+1. Immediately after saving the configuration, open **Staged Packages** on npmjs.com and **reject the staged version**.  Verify that the public placeholder still exists by running the following command with the new package's name.
+
+   ```sh
+   npm view @greenwood/plugin-example@0.0.0-stage version
+   ```
+
+1. Once the command returns `0.0.0-stage`, merge the release PR and confirm **Publish** verifies the new version and dist-tag.  The first automated publish must succeed **within 48 hours of configuring trusted publishing**.
+
+> _If **Publish** stopped with a 404, confirm the package name is correct and the package is missing from npm.  Stage the package from the commit on `master` immediately before the release PR merged.  Configure trusted publishing, immediately reject the staged version and verify the placeholder as described above.  Then [re-run all jobs on the original Publish run](#recovering-a-release)._
+
 ### Recovering a Release
 
 If preparation fails, check the workflow logs before retrying.  If publishing fails partway through, fix the cause and **re-run all jobs on the original [Publish](./.github/workflows/publish.yml) run**.  The tag must still point to the same commit.  `lerna publish from-package` skips versions already published.  If verification reports an incorrect dist-tag, check npm before retrying as skipping a version also leaves its tags unchanged.

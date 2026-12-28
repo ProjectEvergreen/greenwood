@@ -39,6 +39,12 @@ async function verify(file: string, published: boolean) {
         headers: { Accept: "application/vnd.npm.install-v1+json" },
         signal: AbortSignal.timeout(15000),
       });
+      if (!published && response.status === 404) {
+        throw new Error(
+          `npm could not find ${name} (404). For new packages, see ` +
+            "https://github.com/ProjectEvergreen/greenwood/blob/master/CONTRIBUTING.md#adding-a-new-package",
+        );
+      }
       assert(response.ok, `${name}: registry returned ${response.status}`);
       const metadata: RegistryMetadata = await response.json();
       checkTags(name, metadata["dist-tags"], info, published);
