@@ -37,9 +37,6 @@
   "peerDependencies": {
     "@greenwood/cli": "^0.35.0"
   },
-  "dependencies": {
-    "node-html-parser": "^9.0.23"
-  },
   "devDependencies": {
     "@greenwood/cli": "workspace:*",
     "@spectrum-web-components/styles": "^1.0.1",

@@ -656,9 +656,6 @@ importers:
       astring:
         specifier: ^1.9.0
         version: 1.9.0
-      node-html-parser:
-        specifier: ^9.0.23
-        version: 9.0.23
       wc-compiler:
         specifier: ~0.24.0
         version: 0.24.0
@@ -668,10 +665,6 @@ importers:
         version: link:../cli
 
   packages/plugin-import-text:
-    dependencies:
-      node-html-parser:
-        specifier: ^9.0.23
-        version: 9.0.23
     devDependencies:
       '@greenwood/cli':
         specifier: workspace:*
