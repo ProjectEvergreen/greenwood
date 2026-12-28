@@ -1,3 +1,5 @@
+// Release scripts share these helpers to read package manifests, derive CLI peer ranges and npm dist-tags,
+// and compare version bumps against a Git revision.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { globSync, readFileSync } from "node:fs";

@@ -43,6 +43,7 @@ jobs:
             patch|minor|major) args=() ;;
             *) exit 1 ;;
           esac
+          # bump versions locally so we can validate the diff before committing or tagging
           pnpm run lerna version "$BUMP" "${args[@]}" --force-publish --no-git-tag-version --no-push --yes
 
       - name: Validate release
@@ -60,6 +61,7 @@ jobs:
           PEER: ${{ steps.release.outputs.peer }}
           COUNT: ${{ steps.release.outputs.count }}
         run: |
+          # the publish workflow checks this branch name against the version in lerna.json
           branch="release/v$VERSION"
           title="chore(workspace): release v$VERSION"
           git switch -c "$branch"

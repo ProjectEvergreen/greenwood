@@ -1,7 +1,8 @@
+// After Lerna bumps the workspace versions, the root version hook runs this script
+// to update each plugin's CLI peer range for the new alpha or stable release.
 import { writeFileSync } from "node:fs";
 import { cli, packages, readManifest, releaseInfo } from "./manifests.ts";
 
-// Lerna runs the root version hook after writing the new workspace versions.
 const { peer } = releaseInfo(readManifest("lerna.json").version);
 
 for (const file of packages) {

@@ -1,3 +1,5 @@
+// Validates the release diff before the release PR opens and again after it merges.
+// Exposes release metadata to subsequent GitHub Actions steps.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";

@@ -1,3 +1,5 @@
+// Before Lerna publishes, check npm for missing packages and prevent dist-tag rollbacks.
+// Afterward, verify that each published version and dist-tag matches the release.
 import assert from "node:assert/strict";
 import { setTimeout } from "node:timers/promises";
 import semver from "semver";

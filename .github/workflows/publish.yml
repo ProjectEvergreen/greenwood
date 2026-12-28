@@ -29,6 +29,7 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
+          # ignore changes to lerna.json that only affect configuration
           if [[ $(git show "$BEFORE:lerna.json" | jq -r .version) != $(jq -r .version lerna.json) ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
@@ -45,11 +46,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
         run: |
+          # only accept the merged bot PR for this exact release version and commit
           gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
             jq -e --arg branch "release/v$(jq -r .version lerna.json)" '
               any(.[]; .merged_at and .merge_commit_sha == env.GITHUB_SHA and
                 .user.login == "github-actions[bot]" and .head.ref == $branch and
                 .head.repo.full_name == env.GITHUB_REPOSITORY and .base.ref == "master")'
+          # reject changes to the release scripts before running them
           git diff --exit-code "$BEFORE" HEAD -- scripts/release
           pnpm install --frozen-lockfile --ignore-scripts
           node scripts/release/validate.ts "$BEFORE"
@@ -69,6 +72,7 @@ jobs:
           VERSION: ${{ needs.validate.outputs.version }}
         run: |
           tag="v$VERSION"
+          # on retries, reuse the tag only if it still points to the merged commit
           if git show-ref --verify --quiet "refs/tags/$tag"; then
             test "$(git rev-list -n 1 "refs/tags/$tag")" = "$GITHUB_SHA"
           else
