@@ -514,8 +514,8 @@ const bundleCompilation = async (compilation) => {
   await measurePhase("bundle:ssr", () => bundleSsrPages(compilation, optimizeResourcePlugins));
   // then bundle everything else
   await Promise.all([
-    measurePhase("bundle:apis", () => bundleApiRoutes(compilation)),
-    measurePhase("bundle:scripts", () => bundleScriptResources(compilation)),
+    await measurePhase("bundle:apis", () => bundleApiRoutes(compilation)),
+    await measurePhase("bundle:scripts", () => bundleScriptResources(compilation)),
   ]);
 
   console.info("optimizing static pages....");
