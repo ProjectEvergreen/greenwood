@@ -2,51 +2,111 @@ name: Continuous Integration
 
 on: [pull_request]
 
+concurrency:
+  group: ${{ github.workflow }}-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   build:
+    name: build (Node ${{ matrix.node }}, ${{ matrix.os }}, ${{ matrix.loaders && 'loaders' || 'standard' }})
     # skip CI for automated release PRs
     if: >-
       ${{ !(github.base_ref == 'master' &&
            github.event.pull_request.head.repo.full_name == github.repository &&
            github.event.pull_request.user.login == 'github-actions[bot]' &&
            startsWith(github.head_ref, 'release/v')) }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
 
     strategy:
+      fail-fast: false
       matrix:
         node: [24, 26]
+        os: [ubuntu-latest, windows-latest]
+        loaders: [false, true]
 
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
       - name: Use Node.js ${{ matrix.node }}
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ matrix.node }}
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        name: Install pnpm
+
+      # temporary diagnostics for https://github.com/ProjectEvergreen/greenwood/issues/1585
+      # TODO: remove this step and the dump upload after a period of stable Windows CI following PR #1813
+      - name: Enable Node crash dumps
+        if: runner.os == 'Windows'
+        run: |
+          $dumpDir = Join-Path $env:RUNNER_TEMP 'node-dumps'
+          $regKey = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\node.exe'
+          New-Item -ItemType Directory -Path $dumpDir -Force | Out-Null
+          New-Item -Path $regKey -Force | Out-Null
+          New-ItemProperty -Path $regKey -Name DumpFolder -Value $dumpDir -PropertyType ExpandString -Force | Out-Null
+          New-ItemProperty -Path $regKey -Name DumpType -Value 1 -PropertyType DWord -Force | Out-Null
+          New-ItemProperty -Path $regKey -Name DumpCount -Value 5 -PropertyType DWord -Force | Out-Null
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
-      - name: Installing project dependencies
+
+      - name: Install project dependencies
         env:
-          # We install Chrome manually in the next step.
           PUPPETEER_SKIP_DOWNLOAD: "true"
-        run: |
-          pnpm install --frozen-lockfile
-      - name: Install Chrome from Puppeteer
-        run: |
-          bash ./.github/workflows/chromium-lib-install.sh
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chrome on Linux
+        if: runner.os == 'Linux'
+        run: bash ./.github/workflows/chromium-lib-install.sh
+
+      - name: Install Chrome on Windows
+        if: runner.os == 'Windows'
+        run: pnpm exec puppeteer browsers install chrome
+
+      # run lint and formatting once on the first Node version in standard Linux CI
       - name: Lint
-        run: |
-          pnpm run lint
-      - name: Check Formatting
-        run: |
-          pnpm run format:check
+        if: strategy.job-index == 0
+        run: pnpm run lint
+
+      - name: Check formatting
+        if: strategy.job-index == 0
+        run: pnpm run format:check
+
       - name: Test
-        run: |
-          pnpm run test
+        if: matrix.loaders == false
+        run: pnpm run test
+
+      - name: Test loaders on Linux
+        if: runner.os == 'Linux' && matrix.loaders
+        run: pnpm run test:loaders && pnpm run test:loaders:options
+
+      - name: Test loaders on Windows
+        if: runner.os == 'Windows' && matrix.loaders
+        run: pnpm run test:loaders:win && pnpm run test:loaders:win:options
+
       - name: Build
+        if: matrix.loaders == false
+        run: pnpm run clean && pnpm run build
+
+      - name: Upload Node crash dumps
+        if: failure() && runner.os == 'Windows'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: node-crash-dumps-${{ matrix.node }}-${{ matrix.loaders && 'loaders' || 'standard' }}
+          path: ${{ runner.temp }}/node-dumps/
+          if-no-files-found: ignore
+          retention-days: 1
+
+  # report a single required check even when the release PR skips the matrix
+  node-ci:
+    name: Node CI
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check matrix result
         run: |
-          pnpm run clean && pnpm run build
-      - name: Commitlint Check
-        if: github.event_name == 'push'
-        run: pnpm run commit:lint
+          case "${{ needs.build.result }}" in
+            success|skipped) exit 0 ;;
+            *) exit 1 ;;
+          esac

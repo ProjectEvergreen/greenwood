@@ -398,7 +398,7 @@ Greenwood uses Lerna to version all packages together.  Our [Lerna configuration
 
 [Prepare Release](./.github/workflows/prepare-release.yml) runs Lerna's fixed version bump.  The root `version` hook sets each plugin's `@greenwood/cli` peer to the current alpha (e.g. `^0.36.0-alpha.1`) or the stable minor floor (e.g. `^0.36.0` for `0.36.1`).  Development dependencies stay on `workspace:*`.
 
-CI jobs skip PRs opened by `github-actions[bot]` from this repository's `release/v*` branches into `master` because the initializer's installation tests need a published CLI.  Prepare Release validates the changes before opening the PR.  Publish checks the merged changes again before tagging or publishing.  Keep unrelated edits in separate PRs so they get full CI coverage.
+CI skips testing on PRs opened by `github-actions[bot]` from this repository's `release/v*` branches into `master` because the initializer's installation tests need a published CLI.  The [Node CI](./.github/workflows/ci.yml) and [Deno CI](./.github/workflows/ci-deno.yml) checks still run and pass when the test matrices are skipped.  Prepare Release validates the changes before opening the PR.  Publish checks the merged changes again before tagging or publishing.  Keep unrelated edits in separate PRs so they get full CI coverage.
 
 ### Adding a New Package
 
