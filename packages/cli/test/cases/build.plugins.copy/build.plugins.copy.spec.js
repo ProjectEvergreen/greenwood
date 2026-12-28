@@ -25,12 +25,11 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import path from "node:path";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "A Custom Copy Plugin";
@@ -61,8 +60,8 @@ describe("Build Greenwood With: ", function () {
 
       it("should contain files from the asset directory", async function () {
         expect(
-          await glob.promise(
-            fileURLToPath(new URL("node_modules/prismjs/themes/*.css", this.context.publicDir)),
+          await Array.fromAsync(
+            glob("node_modules/prismjs/themes/*.css", { cwd: this.context.publicDir }),
           ),
         ).to.have.lengthOf(16);
       });
@@ -80,8 +79,8 @@ describe("Build Greenwood With: ", function () {
           "duplicate-destination-locations",
         ]) {
           expect(
-            await glob.promise(
-              path.join(fileURLToPath(this.context.publicDir), sharedDir, "*.css"),
+            await Array.fromAsync(
+              glob(path.join(sharedDir, "*.css"), { cwd: this.context.publicDir }),
             ),
           ).to.have.lengthOf(16);
         }

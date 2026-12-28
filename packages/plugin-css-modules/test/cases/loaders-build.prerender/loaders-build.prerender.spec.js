@@ -37,8 +37,7 @@
  */
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
-import fs from "node:fs";
-import glob from "glob-promise";
+import fs, { globSync } from "node:fs";
 import { generate, parse, walk } from "css-tree";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
@@ -213,9 +212,9 @@ describe("Build Greenwood With: ", function () {
           let contents;
 
           before(async function () {
-            bundles = glob.sync(fileURLToPath(new URL("header*.*.js", this.context.publicDir)));
-            modules = glob.sync(fileURLToPath(new URL("header*.css", this.context.publicDir)));
-            contents = fs.readFileSync(bundles[0], "utf-8");
+            bundles = globSync("header*.*.js", { cwd: this.context.publicDir });
+            modules = globSync("header*.css", { cwd: this.context.publicDir });
+            contents = fs.readFileSync(new URL(bundles[0], this.context.publicDir), "utf-8");
           });
 
           it("should only emit one <app-header> bundle", () => {
@@ -359,9 +358,9 @@ describe("Build Greenwood With: ", function () {
           let contents;
 
           before(async function () {
-            bundles = glob.sync(fileURLToPath(new URL("footer*.*.js", this.context.publicDir)));
-            modules = glob.sync(fileURLToPath(new URL("footer*.css", this.context.publicDir)));
-            contents = fs.readFileSync(bundles[0], "utf-8");
+            bundles = globSync("footer*.*.js", { cwd: this.context.publicDir });
+            modules = globSync("footer*.css", { cwd: this.context.publicDir });
+            contents = fs.readFileSync(new URL(bundles[0], this.context.publicDir), "utf-8");
           });
 
           it("should only emit one <app-footer> bundle", () => {

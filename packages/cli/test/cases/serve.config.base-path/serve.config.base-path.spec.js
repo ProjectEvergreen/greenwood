@@ -47,7 +47,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
@@ -310,9 +310,9 @@ describe("Serve Greenwood With: ", function () {
       before(async function () {
         dom = await JSDOM.fromFile(fileURLToPath(new URL("index.html", publicUrl)));
         aboutDom = await JSDOM.fromFile(fileURLToPath(new URL("about/index.html", publicUrl)));
-        pages = await glob(fileURLToPath(new URL("*.html", publicUrl)));
-        partials = await glob(fileURLToPath(new URL("_routes/**/*.html", publicUrl)));
-        routerFiles = await glob(fileURLToPath(new URL("router.*.js", publicUrl)));
+        pages = await Array.fromAsync(glob("*.html", { cwd: publicUrl }));
+        partials = await Array.fromAsync(glob("_routes/**/*.html", { cwd: publicUrl }));
+        routerFiles = await Array.fromAsync(glob("router.*.js", { cwd: publicUrl }));
       });
 
       it("should have one <script> tag in the <head> for the router", function () {

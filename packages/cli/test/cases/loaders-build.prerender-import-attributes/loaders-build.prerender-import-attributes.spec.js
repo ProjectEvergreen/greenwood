@@ -26,7 +26,7 @@
 import { expect } from "chai";
 import fs from "node:fs";
 import path from "node:path";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
@@ -59,12 +59,15 @@ describe("Build Greenwood With: ", function () {
       let styles;
 
       before(async function () {
-        scripts = await glob.promise(fileURLToPath(new URL("public/hero.*.js", outputUrl)));
-        styles = await glob.promise(fileURLToPath(new URL("public/hero.*.css", outputUrl)));
+        scripts = await Array.fromAsync(glob("public/hero.*.js", { cwd: outputUrl }));
+        styles = await Array.fromAsync(glob("public/hero.*.css", { cwd: outputUrl }));
       });
 
       it("should have the expected import attribute for importing hero.css as a Constructable Stylesheet in the hero.js bundle", function () {
-        const scriptContents = fs.readFileSync(scripts[0], "utf-8");
+        const scriptContents = fs.readFileSync(
+          new URL(scripts[0], this.context.publicDir),
+          "utf-8",
+        );
 
         expect(scripts.length).to.equal(1);
         expect(scriptContents).to.include(`/${path.basename(styles[0])}`);
@@ -74,7 +77,7 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have the expected CSS output bundle for hero.css", function () {
-        const styleContents = fs.readFileSync(styles[0], "utf-8");
+        const styleContents = fs.readFileSync(new URL(styles[0], this.context.publicDir), "utf-8");
 
         expect(styles.length).to.equal(1);
         expect(styleContents).to.contain(":host{text-align:center;margin-bottom:40px;}");

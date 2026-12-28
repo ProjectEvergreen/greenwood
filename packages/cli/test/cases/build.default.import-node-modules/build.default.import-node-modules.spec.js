@@ -23,7 +23,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import {
   getOutputTeardownFiles,
@@ -88,13 +88,13 @@ describe("Build Greenwood With: ", function () {
 
       it("should have the total expected number of .js file in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir))),
+          await Array.fromAsync(glob("*.js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(3);
       });
 
       it("should have the expected main.js file in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("main.*.js", this.context.publicDir))),
+          await Array.fromAsync(glob("main.*.js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
     });
@@ -110,7 +110,7 @@ describe("Build Greenwood With: ", function () {
 
       it("should have the expected lit related files in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("lit*.js", this.context.publicDir))),
+          await Array.fromAsync(glob("lit*.js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
 
@@ -139,7 +139,7 @@ describe("Build Greenwood With: ", function () {
 
       it("should have the expected lit-html.js files in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("lit-html.*.js", this.context.publicDir))),
+          await Array.fromAsync(glob("lit-html.*.js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
     });
@@ -156,9 +156,7 @@ describe("Build Greenwood With: ", function () {
 
       it("should have the expected prism.css file in the output directory", async function () {
         expect(
-          await glob.promise(
-            fileURLToPath(new URL("prism-tomorrow.*.css", this.context.publicDir)),
-          ),
+          await Array.fromAsync(glob("prism-tomorrow.*.css", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
     });
@@ -174,10 +172,10 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have the expected theme.css file in the output directory with the expected content", async function () {
-        const themeFile = await glob.promise(
-          fileURLToPath(new URL("styles/theme.*.css", this.context.publicDir)),
+        const themeFile = await Array.fromAsync(
+          glob("styles/theme.*.css", { cwd: this.context.publicDir }),
         );
-        const contents = fs.readFileSync(themeFile[0], "utf-8");
+        const contents = fs.readFileSync(new URL(themeFile[0], this.context.publicDir), "utf-8");
 
         expect(themeFile).to.have.lengthOf(1);
         expect(
@@ -191,17 +189,17 @@ describe("Build Greenwood With: ", function () {
     describe('<link rel="stylesheet" href="..."> with reference to transient relative node_modules url(...) references', function () {
       it("should have the expected number of font files referenced in vendor CSS file in the output directory", async function () {
         expect(
-          await glob.promise(
-            fileURLToPath(new URL("node-modules/font-awesome/fonts/*", this.context.publicDir)),
+          await Array.fromAsync(
+            glob("node-modules/font-awesome/fonts/*", { cwd: this.context.publicDir }),
           ),
         ).to.have.lengthOf(5);
       });
 
       it("should have the expected url link for the bundled font-awesome file", async function () {
-        const themeFile = await glob.promise(
-          fileURLToPath(new URL("styles/theme.*.css", this.context.publicDir)),
+        const themeFile = await Array.fromAsync(
+          glob("styles/theme.*.css", { cwd: this.context.publicDir }),
         );
-        const contents = fs.readFileSync(themeFile[0], "utf-8");
+        const contents = fs.readFileSync(new URL(themeFile[0], this.context.publicDir), "utf-8");
         const contentsRegex = new RegExp(
           `@font-face\\s*\\{font-family:'FontAwesome';src:url\\('/node-modules/font-awesome/fonts/fontawesome-webfont\\.${HASH_REGEX}\\.eot\\?v=4\\.7\\.0'\\);`,
         );

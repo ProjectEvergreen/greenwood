@@ -21,10 +21,9 @@
  *     index.html
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 
 // https://github.com/ProjectEvergreen/greenwood/issues/1707
@@ -52,19 +51,19 @@ describe("Build Greenwood With: ", function () {
     describe("Default output", function () {
       it("should emit the index page in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("index.html", this.context.publicDir))),
+          await Array.fromAsync(glob("index.html", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
 
       it("should emit the one valid API route in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("api/**/*.js", this.context.publicDir))),
+          await Array.fromAsync(glob("api/**/*.js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
 
       it("should not emit the unsupported api file in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("api/**/*.txt", this.context.publicDir))),
+          await Array.fromAsync(glob("api/**/*.txt", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(0);
       });
     });

@@ -27,13 +27,12 @@
  *     users.js
  */
 import { expect } from "chai";
-import fs from "node:fs/promises";
-import glob from "glob-promise";
+import fs, { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { checkResourceExists } from "../../../../cli/src/lib/resource-utils.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Vercel Adapter plugin output and custom base path";
@@ -63,8 +62,8 @@ describe("Build Greenwood With: ", function () {
 
       before(async function () {
         configFile = await fs.readFile(new URL("./config.json", vercelOutputFolder), "utf-8");
-        functionFolders = await glob.promise(
-          fileURLToPath(new URL("./**/*.func", vercelFunctionsOutputUrl)),
+        functionFolders = await Array.fromAsync(
+          glob("./**/*.func", { cwd: vercelFunctionsOutputUrl }),
         );
       });
 
@@ -103,14 +102,17 @@ describe("Build Greenwood With: ", function () {
 
     describe("Static directory output", function () {
       it("should return the expected response when the serverless adapter entry point handler is invoked", async function () {
-        const publicFiles = await glob.promise(fileURLToPath(new URL("public/**/**", outputUrl)));
+        const publicFiles = await Array.fromAsync(glob("public/**/**", { cwd: outputUrl }));
 
         for (const file of publicFiles) {
-          const buildOutputDestination = file.replace(
-            fileURLToPath(new URL("public", outputUrl)),
-            fileURLToPath(new URL("static", vercelOutputFolder)),
+          const buildOutputDestination = new URL(
+            file
+              .split(String.fromCharCode(92))
+              .join("/")
+              .replace(/^public(?=\/|$)/, "static"),
+            vercelOutputFolder,
           );
-          const itExists = await checkResourceExists(pathToFileURL(buildOutputDestination));
+          const itExists = await checkResourceExists(buildOutputDestination);
 
           expect(itExists).to.be.equal(true);
         }

@@ -40,10 +40,9 @@
  *     index.js
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 
 describe("Build Greenwood With: ", function () {
@@ -204,9 +203,7 @@ describe("Build Greenwood With: ", function () {
       let chunks;
 
       before(async function () {
-        chunks = await glob.promise(
-          fileURLToPath(new URL("adapter-output/webhook.*.js", outputUrl)),
-        );
+        chunks = await Array.fromAsync(glob("adapter-output/webhook.*.js", { cwd: outputUrl }));
       });
 
       it("should contain one javascript file in the output directory", async function () {
@@ -219,8 +216,8 @@ describe("Build Greenwood With: ", function () {
       let chunks;
 
       before(async function () {
-        chunks = await glob.promise(
-          fileURLToPath(new URL("adapter-output/about.route.chunk.*.js", outputUrl)),
+        chunks = await Array.fromAsync(
+          glob("adapter-output/about.route.chunk.*.js", { cwd: outputUrl }),
         );
       });
 

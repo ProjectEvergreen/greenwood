@@ -28,7 +28,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -66,10 +66,8 @@ describe("Build Greenwood With: ", function () {
 
       before(async function () {
         dom = await JSDOM.fromFile(fileURLToPath(new URL("404.html", this.context.publicDir)));
-        jsFiles = await glob.promise(fileURLToPath(new URL("404.*.js", this.context.publicDir)));
-        cssFiles = await glob.promise(
-          fileURLToPath(new URL("styles/404.*.css", this.context.publicDir)),
-        );
+        jsFiles = await Array.fromAsync(glob("404.*.js", { cwd: this.context.publicDir }));
+        cssFiles = await Array.fromAsync(glob("styles/404.*.css", { cwd: this.context.publicDir }));
       });
 
       before(function () {

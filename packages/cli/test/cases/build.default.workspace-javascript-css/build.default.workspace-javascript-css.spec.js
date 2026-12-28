@@ -24,7 +24,7 @@
  *     other.css
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
@@ -66,15 +66,13 @@ describe("Build Greenwood With: ", function () {
       // this includes the non module file in a spec below
       it("should have the expected number of bundled .js files in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("*.*[a-zA-Z0-9].js", this.context.publicDir))),
+          await Array.fromAsync(glob("*.*[a-zA-Z0-9].js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(5);
       });
 
       it("should have the expected other.js file in the output directory", async function () {
         expect(
-          await glob.promise(
-            fileURLToPath(new URL("other.*[a-zA-Z0-9].js", this.context.publicDir)),
-          ),
+          await Array.fromAsync(glob("other.*[a-zA-Z0-9].js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
     });
@@ -163,9 +161,7 @@ describe("Build Greenwood With: ", function () {
 
       it("should have the expected legacy.js file in the output directory", async function () {
         expect(
-          await glob.promise(
-            fileURLToPath(new URL("legacy.*[a-zA-Z0-9].js", this.context.publicDir)),
-          ),
+          await Array.fromAsync(glob("legacy.*[a-zA-Z0-9].js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
     });
@@ -183,8 +179,8 @@ describe("Build Greenwood With: ", function () {
 
       it("should have the expected mixed-case.js file in the output directory", async function () {
         expect(
-          await glob.promise(
-            fileURLToPath(new URL("mixed-case.*[a-zA-Z0-9].js", this.context.publicDir)),
+          await Array.fromAsync(
+            glob("mixed-case.*[a-zA-Z0-9].js", { cwd: this.context.publicDir }),
           ),
         ).to.have.lengthOf(1);
       });
@@ -204,9 +200,7 @@ describe("Build Greenwood With: ", function () {
 
       it("should have the expected non-module.js file in the output directory", async function () {
         expect(
-          await glob.promise(
-            fileURLToPath(new URL("non-module.*[a-z0-9].js", this.context.publicDir)),
-          ),
+          await Array.fromAsync(glob("non-module.*[a-z0-9].js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
     });
@@ -225,7 +219,7 @@ describe("Build Greenwood With: ", function () {
 
       it("should have the expected popup.js file in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("popup.*[a-z0-9].js", this.context.publicDir))),
+          await Array.fromAsync(glob("popup.*[a-z0-9].js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
     });
@@ -289,13 +283,13 @@ describe("Build Greenwood With: ", function () {
 
       it("should have the expected main.css file in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("styles/main.*.css", this.context.publicDir))),
+          await Array.fromAsync(glob("styles/main.*.css", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
 
       it("should have the expected other.css file in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("styles/other.*.css", this.context.publicDir))),
+          await Array.fromAsync(glob("styles/other.*.css", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
 

@@ -27,7 +27,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -91,9 +91,14 @@ describe("Build Greenwood With: ", function () {
       let bundledClientContents;
 
       before(async function () {
-        const bundledJs = await glob(fileURLToPath(new URL("header.*.js", this.context.publicDir)));
+        const bundledJs = await Array.fromAsync(
+          glob("header.*.js", { cwd: this.context.publicDir }),
+        );
 
-        bundledClientContents = fs.readFileSync(bundledJs[0], "utf-8");
+        bundledClientContents = fs.readFileSync(
+          new URL(bundledJs[0], this.context.publicDir),
+          "utf-8",
+        );
       });
 
       // https://github.com/ProjectEvergreen/greenwood/issues/1914

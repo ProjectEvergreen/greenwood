@@ -45,12 +45,10 @@
  *     message.txt
  */
 import { expect } from "chai";
-import fs from "node:fs/promises";
-import glob from "glob-promise";
+import fs, { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "AWS Adapter plugin output";
@@ -80,8 +78,8 @@ describe("Build Greenwood With: ", function () {
       let routeFolders;
 
       before(async function () {
-        functionFolders = await glob.promise(fileURLToPath(new URL("./api/*", awsOutputFolder)));
-        routeFolders = await glob.promise(fileURLToPath(new URL("./routes/*", awsOutputFolder)));
+        functionFolders = await Array.fromAsync(glob("./api/*", { cwd: awsOutputFolder }));
+        routeFolders = await Array.fromAsync(glob("./routes/*", { cwd: awsOutputFolder }));
       });
 
       it("should output the expected number of serverless function output folders for SSR pages", function () {
@@ -127,8 +125,8 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should not have a shared asset for the card component", async () => {
-        const assets = await glob.promise(
-          fileURLToPath(new URL("./greeting/*", awsApiFunctionsOutputUrl)),
+        const assets = await Array.fromAsync(
+          glob("./greeting/*", { cwd: awsApiFunctionsOutputUrl }),
         );
         const exists = assets.find((asset) => {
           const name = asset.split("/").pop();
@@ -180,8 +178,8 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have a route chunk", async () => {
-        const chunks = await glob.promise(
-          fileURLToPath(new URL("./fragment/fragment.*.js", awsApiFunctionsOutputUrl)),
+        const chunks = await Array.fromAsync(
+          glob("./fragment/fragment.*.js", { cwd: awsApiFunctionsOutputUrl }),
         );
 
         expect(chunks.length).to.equal(1);

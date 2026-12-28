@@ -1,4 +1,4 @@
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -21,7 +21,7 @@ function getOutputTeardownFiles(outputUrl) {
 }
 
 async function getDependencyFiles(sourceUrl, outputUrl) {
-  const files = await glob(fileURLToPath(sourceUrl));
+  const files = await Array.fromAsync(glob(fileURLToPath(sourceUrl)));
 
   return files.map((file) => ({
     source: pathToFileURL(file),

@@ -29,12 +29,10 @@
  *     theme.css
  */
 import { expect } from "chai";
-import fs from "node:fs";
-import glob from "glob-promise";
+import fs, { globSync } from "node:fs";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Default PostCSS configuration and CSS Import Attributes";
@@ -60,18 +58,16 @@ describe("Build Greenwood With: ", function () {
     describe("Page referencing external nested CSS file", function () {
       it("should output correctly processed nested CSS as non nested", function () {
         const expectedCss = "body{color:red}h1{color:blue}";
-        const cssFiles = glob.sync(fileURLToPath(new URL("styles/*.css", this.context.publicDir)));
-        const css = fs.readFileSync(cssFiles[0], "utf-8");
+        const cssFiles = globSync("styles/*.css", { cwd: this.context.publicDir });
+        const css = fs.readFileSync(new URL(cssFiles[0], this.context.publicDir), "utf-8");
 
         expect(cssFiles.length).to.equal(1);
         expect(css).to.equal(expectedCss);
       });
 
       it("should output correctly processed import attributes in header.js bundle output", function () {
-        const headerFiles = glob.sync(
-          fileURLToPath(new URL("header.*.js", this.context.publicDir)),
-        );
-        const js = fs.readFileSync(headerFiles[0], "utf-8");
+        const headerFiles = globSync("header.*.js", { cwd: this.context.publicDir });
+        const js = fs.readFileSync(new URL(headerFiles[0], this.context.publicDir), "utf-8");
 
         const themeRegex = new RegExp(
           `import e from"/styles/theme.${HASH_REGEX}.css"with{type:"css"};`,
