@@ -1,0 +1,113 @@
+name: Publish
+
+on:
+  push:
+    branches: [master]
+    paths: [lerna.json]
+
+permissions:
+  contents: read
+
+concurrency: npm-publish
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect a version change
+        id: bump
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # ignore changes to lerna.json that only affect configuration
+          if [[ $(git show "$BEFORE:lerna.json" | jq -r .version) != $(jq -r .version lerna.json) ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        if: steps.bump.outputs.changed
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.bump.outputs.changed
+      - name: Verify merged release PR and package metadata
+        id: release
+        if: steps.bump.outputs.changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # only accept the merged bot PR for this exact release version and commit
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+            jq -e --arg branch "release/v$(jq -r .version lerna.json)" '
+              any(.[]; .merged_at and .merge_commit_sha == env.GITHUB_SHA and
+                .user.login == "github-actions[bot]" and .head.ref == $branch and
+                .head.repo.full_name == env.GITHUB_REPOSITORY and .base.ref == "master")'
+          # reject changes to the release scripts before running them
+          git diff --exit-code "$BEFORE" HEAD -- scripts/release
+          pnpm install --frozen-lockfile --ignore-scripts
+          node scripts/release/validate.ts "$BEFORE"
+
+  tag:
+    needs: validate
+    if: needs.validate.outputs.version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+      - name: Tag the merged release commit
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          # on retries, reuse the tag only if it still points to the merged commit
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            test "$(git rev-list -n 1 "refs/tags/$tag")" = "$GITHUB_SHA"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$tag" -m "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          fi
+
+  publish:
+    needs: [validate, tag]
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Check the tag and registry again on every publish attempt
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          test "$(git rev-list -n 1 "refs/tags/v$VERSION")" = "$GITHUB_SHA"
+          node scripts/release/registry.ts before
+      - name: Publish missing versions with npm trusted publishing
+        env:
+          DIST_TAG: ${{ needs.validate.outputs.tag }}
+        run: pnpm run lerna publish from-package --dist-tag "$DIST_TAG" --yes
+      - name: Verify published versions and dist-tags
+        run: node scripts/release/registry.ts after

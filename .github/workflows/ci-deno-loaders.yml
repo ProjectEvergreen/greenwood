@@ -4,6 +4,12 @@ on: [pull_request]
 
 jobs:
   deno:
+    # skip CI for automated release PRs
+    if: >-
+      ${{ !(github.base_ref == 'master' &&
+           github.event.pull_request.head.repo.full_name == github.repository &&
+           github.event.pull_request.user.login == 'github-actions[bot]' &&
+           startsWith(github.head_ref, 'release/v')) }}
     runs-on: ubuntu-latest
 
     steps:
