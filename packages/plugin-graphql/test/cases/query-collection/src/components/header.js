@@ -1,24 +1,13 @@
-import { LitElement, html } from "lit";
 import client from "@greenwood/plugin-graphql/src/core/client.js";
 import CollectionQuery from "@greenwood/plugin-graphql/src/queries/collection.gql";
 
-class HeaderComponent extends LitElement {
-  static get properties() {
-    return {
-      navigation: {
-        type: Array,
-      },
-    };
-  }
-
+class HeaderComponent extends HTMLElement {
   constructor() {
     super();
     this.navigation = [];
   }
 
   async connectedCallback() {
-    super.connectedCallback();
-
     const response = await client.query({
       query: CollectionQuery,
       variables: {
@@ -27,24 +16,27 @@ class HeaderComponent extends LitElement {
     });
 
     this.navigation = response.data.collection;
+    this.render();
   }
 
   render() {
     const { navigation } = this;
 
-    return html`
+    this.innerHTML = `
       <header class="header">
         <nav>
           <ul>
-            ${navigation.map((item) => {
-              return html`
+            ${navigation
+              .map((item) => {
+                return `
                 <li>
                   <a href="${item.route}" title="Click to visit the ${item.label} page"
                     >${item.label}</a
                   >
                 </li>
               `;
-            })}
+              })
+              .join("")}
           </ul>
         </nav>
       </header>

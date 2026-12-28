@@ -2,27 +2,16 @@
 <html lang="en" prefix="og:http://ogp.me/ns#">
   <head>
     <script type="module">
-      import { LitElement, html } from "lit";
       import client from "@greenwood/plugin-graphql/src/core/client.js";
       import GalleryQuery from "../data/queries/gallery.gql";
 
-      class PhotoGallery extends LitElement {
-        static get properties() {
-          return {
-            galleries: {
-              type: Array,
-            },
-          };
-        }
-
+      class PhotoGallery extends HTMLElement {
         constructor() {
           super();
           this.galleries = [];
         }
 
         async connectedCallback() {
-          super.connectedCallback();
-
           const response = await client.query({
             query: GalleryQuery,
             variables: {
@@ -31,6 +20,7 @@
           });
 
           this.galleries = response.data.gallery;
+          this.render();
         }
 
         render() {
@@ -39,13 +29,14 @@
             const gallery = galleries[0];
             const { images, title } = gallery;
 
-            return html`
+            this.innerHTML = `
               <h2>${title}</h2>
-              ${images.map((image, i) => {
-                return html` <img src="${image.path}" title="${title} - Logo #${++i}" /> `;
-              })}
+              ${images
+                .map((image, i) => {
+                  return ` <img src="${image.path}" title="${title} - Logo #${++i}" /> `;
+                })
+                .join("")}
             `;
-            /* eslint-enable */
           }
         }
       }
