@@ -21,3 +21,4 @@ adapter-output/
 .deno-deploy/
 /.nx/workspace-data
 benchmarks/.work/
+benchmarks/results/

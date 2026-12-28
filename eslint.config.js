@@ -23,6 +23,7 @@ export default [
       "coverage/*",
       "www/**",
       "benchmarks/.work/**",
+      "benchmarks/results/**",
       "packages/cli/test/cases/**/wasm_hello_world.js",
       "packages/cli/test/cases/serve.config.typescript/tsconfig.json",
     ],

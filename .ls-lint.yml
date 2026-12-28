@@ -17,6 +17,7 @@ ignore:
   - www/public
   - www/.greenwood
   - benchmarks/.work
+  - benchmarks/results
   - node_modules
   - packages/cli/node_modules
   - packages/init/node_modules

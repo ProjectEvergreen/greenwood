@@ -12,3 +12,4 @@ packages/cli/test/cases/**/wasm_hello_world.js
 /.nx/workspace-data
 pnpm-lock.yaml
 benchmarks/.work/
+benchmarks/results/

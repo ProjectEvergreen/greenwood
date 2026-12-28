@@ -3,7 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { formatBytes, formatDuration } from "./metrics.ts";
-import type { BenchmarkReport, NumericSummary } from "./metrics.ts";
+import type { BenchmarkReport, NumericSummary, OutputStats, SuiteReport } from "./metrics.ts";
+import { SUITES } from "./suites.ts";
 
 const COMMENT_MARKER = "<!-- greenwood-benchmark -->";
 const PHASE_ORDER = [
@@ -21,6 +22,151 @@ const PHASE_ORDER = [
   "copy",
   "adapter",
 ];
+
+const KNOWN_SUITE_LABELS = new Map(SUITES.map((suite) => [suite.id, suite.label]));
+const SAFE_SHA_RE = /^[a-f0-9]{4,40}$/i;
+const SAFE_TOKEN_RE = /^[a-zA-Z0-9._/-]{1,40}$/;
+const SAFE_SUITE_ID_RE = /^[a-z0-9-]{1,64}$/;
+const SAFE_PHASE_RE = /^[a-zA-Z0-9:_-]{1,40}$/;
+const SAFE_LABEL_RE = /^[a-zA-Z0-9 ()+,._/-]{1,80}$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function assertNonNegativeFinite(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new Error(`Invalid benchmark report: expected non-negative finite number for ${field}`);
+  }
+  return value;
+}
+
+function validateNumericSummary(raw: unknown, field: string): NumericSummary | null {
+  if (raw === null || raw === undefined) {
+    return null;
+  }
+  if (!isRecord(raw)) {
+    throw new Error(`Invalid benchmark report: expected object for ${field}`);
+  }
+  return {
+    median: assertNonNegativeFinite(raw.median, `${field}.median`),
+    mean: assertNonNegativeFinite(raw.mean, `${field}.mean`),
+    min: assertNonNegativeFinite(raw.min, `${field}.min`),
+    max: assertNonNegativeFinite(raw.max, `${field}.max`),
+    stddev: assertNonNegativeFinite(raw.stddev, `${field}.stddev`),
+  };
+}
+
+function validateOutputStats(raw: unknown, field: string): OutputStats {
+  if (!isRecord(raw)) {
+    throw new Error(`Invalid benchmark report: expected object for ${field}`);
+  }
+  return {
+    totalBytes: assertNonNegativeFinite(raw.totalBytes, `${field}.totalBytes`),
+    fileCount: assertNonNegativeFinite(raw.fileCount, `${field}.fileCount`),
+    htmlBytes: assertNonNegativeFinite(raw.htmlBytes, `${field}.htmlBytes`),
+    jsBytes: assertNonNegativeFinite(raw.jsBytes, `${field}.jsBytes`),
+    cssBytes: assertNonNegativeFinite(raw.cssBytes, `${field}.cssBytes`),
+  };
+}
+
+function sanitizeToken(raw: unknown, fallback: string, pattern = SAFE_TOKEN_RE): string {
+  if (typeof raw === "string" && pattern.test(raw)) {
+    return raw;
+  }
+  return fallback;
+}
+
+function validateBenchmarkReport(raw: unknown, reportName = "report"): BenchmarkReport {
+  if (!isRecord(raw)) {
+    throw new Error(`Invalid benchmark ${reportName}: root value must be an object`);
+  }
+  if (!isRecord(raw.suites)) {
+    throw new Error(`Invalid benchmark ${reportName}: missing suites object`);
+  }
+
+  const runs = assertNonNegativeFinite(raw.runs, `${reportName}.runs`);
+  const warmup = assertNonNegativeFinite(raw.warmup, `${reportName}.warmup`);
+  const gitRaw = isRecord(raw.git) ? raw.git : {};
+  const envRaw = isRecord(raw.environment) ? raw.environment : {};
+
+  const suites: Record<string, SuiteReport> = {};
+  for (const [id, suiteRaw] of Object.entries(raw.suites)) {
+    if (!SAFE_SUITE_ID_RE.test(id)) {
+      throw new Error(`Invalid benchmark ${reportName}: unsafe suite id "${id}"`);
+    }
+    if (!isRecord(suiteRaw) || !isRecord(suiteRaw.summary)) {
+      throw new Error(`Invalid benchmark ${reportName}: malformed suite "${id}"`);
+    }
+
+    const trustedLabel = KNOWN_SUITE_LABELS.get(id);
+    const label =
+      trustedLabel ??
+      (typeof suiteRaw.label === "string" && SAFE_LABEL_RE.test(suiteRaw.label)
+        ? suiteRaw.label
+        : id);
+
+    let phases: Record<string, NumericSummary> | null = null;
+    if (suiteRaw.summary.phases !== null && suiteRaw.summary.phases !== undefined) {
+      if (!isRecord(suiteRaw.summary.phases)) {
+        throw new Error(`Invalid benchmark ${reportName}: malformed phases for "${id}"`);
+      }
+      phases = {};
+      for (const [phaseName, phaseStats] of Object.entries(suiteRaw.summary.phases)) {
+        if (!SAFE_PHASE_RE.test(phaseName)) {
+          throw new Error(`Invalid benchmark ${reportName}: unsafe phase name "${phaseName}"`);
+        }
+        const validated = validateNumericSummary(
+          phaseStats,
+          `${reportName}.suites.${id}.summary.phases.${phaseName}`,
+        );
+        if (validated) {
+          phases[phaseName] = validated;
+        }
+      }
+    }
+
+    suites[id] = {
+      id,
+      label,
+      description: "",
+      summary: {
+        wallMs: validateNumericSummary(
+          suiteRaw.summary.wallMs,
+          `${reportName}.suites.${id}.summary.wallMs`,
+        ),
+        peakRssBytes: validateNumericSummary(
+          suiteRaw.summary.peakRssBytes,
+          `${reportName}.suites.${id}.summary.peakRssBytes`,
+        ),
+        phases,
+      },
+      output: validateOutputStats(suiteRaw.output, `${reportName}.suites.${id}.output`),
+      runs: [],
+    };
+  }
+
+  return {
+    label: sanitizeToken(raw.label, reportName),
+    interleaved: raw.interleaved === true,
+    runs,
+    warmup,
+    git: {
+      sha: sanitizeToken(gitRaw.sha, "unknown", SAFE_SHA_RE),
+      fullSha: sanitizeToken(gitRaw.fullSha, "unknown", SAFE_SHA_RE),
+      branch: sanitizeToken(gitRaw.branch, "unknown"),
+    },
+    environment: {
+      node: sanitizeToken(envRaw.node, "unknown"),
+      platform: sanitizeToken(envRaw.platform, "unknown") as NodeJS.Platform,
+      arch: sanitizeToken(envRaw.arch, "unknown"),
+      cpuModel: "unknown",
+      cpuCount: 0,
+      timestamp: "",
+    },
+    suites,
+  };
+}
 
 function formatPercent(pct: number): string {
   const sign = pct > 0 ? "+" : "";
@@ -111,54 +257,56 @@ function orderedPhaseNames(
 }
 
 function formatComparisonMarkdown(
-  baseReport: BenchmarkReport,
-  headReport: BenchmarkReport,
+  rawBaseReport: BenchmarkReport,
+  rawHeadReport: BenchmarkReport,
 ): string {
-  const baseSha = baseReport.git?.sha ?? "base";
-  const headSha = headReport.git?.sha ?? "head";
-  const env = headReport.environment ?? baseReport.environment;
-  const runs = headReport.runs ?? baseReport.runs;
-  const warmup = headReport.warmup ?? baseReport.warmup;
+  const baseReport = validateBenchmarkReport(rawBaseReport, "base");
+  const headReport = validateBenchmarkReport(rawHeadReport, "head");
+  const baseSha = baseReport.git.sha;
+  const headSha = headReport.git.sha;
+  const env = headReport.environment;
+  const runs = headReport.runs;
+  const warmup = headReport.warmup;
   const interleavedNote = headReport.interleaved ? " interleaved" : "";
 
   const lines = [
     COMMENT_MARKER,
     "### Greenwood Benchmark Report",
     "",
-    `Comparing \`${headSha}\` against \`${baseSha}\` on \`${env?.platform ?? "unknown"}/${env?.arch ?? "unknown"}\` (Node \`${env?.node ?? "unknown"}\`, median of ${runs}${interleavedNote} run${runs === 1 ? "" : "s"}, ${warmup} warmup).`,
+    `Comparing \`${headSha}\` against \`${baseSha}\` on \`${env.platform}/${env.arch}\` (Node \`${env.node}\`, median of ${runs}${interleavedNote} run${runs === 1 ? "" : "s"}, ${warmup} warmup).`,
     "",
     "| Suite | Base | PR | Delta | Peak RSS | Output Size |",
     "| --- | ---: | ---: | ---: | ---: | ---: |",
   ];
 
-  const suiteIds = Object.keys(headReport.suites ?? {});
+  const suiteIds = Object.keys(headReport.suites);
   const detailSections: string[] = [];
 
   for (const id of suiteIds) {
     const headSuite = headReport.suites[id];
-    const baseSuite = baseReport.suites?.[id];
+    const baseSuite = baseReport.suites[id];
 
-    const baseWall = baseSuite?.summary?.wallMs?.median ?? null;
-    const headWall = headSuite?.summary?.wallMs?.median ?? null;
-    const baseRss = baseSuite?.summary?.peakRssBytes?.median ?? null;
-    const headRss = headSuite?.summary?.peakRssBytes?.median ?? null;
-    const baseSize = baseSuite?.output?.totalBytes ?? null;
-    const headSize = headSuite?.output?.totalBytes ?? null;
+    const baseWall = baseSuite?.summary.wallMs?.median ?? null;
+    const headWall = headSuite.summary.wallMs?.median ?? null;
+    const baseRss = baseSuite?.summary.peakRssBytes?.median ?? null;
+    const headRss = headSuite.summary.peakRssBytes?.median ?? null;
+    const baseSize = baseSuite?.output.totalBytes ?? null;
+    const headSize = headSuite.output.totalBytes ?? null;
 
     lines.push(
       `| ${headSuite.label} | ${formatDuration(baseWall)} | ${formatDuration(headWall)} | ${formatDurationDelta(baseWall, headWall)} | ${formatRssCell(baseRss, headRss)} | ${formatSizeCell(baseSize, headSize)} |`,
     );
 
-    const basePhases = baseSuite?.summary?.phases ?? null;
-    const headPhases = headSuite?.summary?.phases ?? null;
+    const basePhases = baseSuite?.summary.phases ?? null;
+    const headPhases = headSuite.summary.phases ?? null;
     const phaseNames = orderedPhaseNames(basePhases, headPhases);
 
     const detail = [
       "<details>",
       `<summary>${headSuite.label} — details &amp; phase breakdown</summary>`,
       "",
-      `- **Wall time (min / median / max):** Base ${formatDuration(baseSuite?.summary?.wallMs?.min)} / ${formatDuration(baseWall)} / ${formatDuration(baseSuite?.summary?.wallMs?.max)} · PR ${formatDuration(headSuite?.summary?.wallMs?.min)} / ${formatDuration(headWall)} / ${formatDuration(headSuite?.summary?.wallMs?.max)}`,
-      `- **Output breakdown (PR):** ${formatBytes(headSuite?.output?.totalBytes)} across ${headSuite?.output?.fileCount ?? 0} files (HTML ${formatBytes(headSuite?.output?.htmlBytes)}, JS ${formatBytes(headSuite?.output?.jsBytes)}, CSS ${formatBytes(headSuite?.output?.cssBytes)})`,
+      `- **Wall time (min / median / max):** Base ${formatDuration(baseSuite?.summary.wallMs?.min)} / ${formatDuration(baseWall)} / ${formatDuration(baseSuite?.summary.wallMs?.max)} · PR ${formatDuration(headSuite.summary.wallMs?.min)} / ${formatDuration(headWall)} / ${formatDuration(headSuite.summary.wallMs?.max)}`,
+      `- **Output breakdown (PR):** ${formatBytes(headSuite.output.totalBytes)} across ${headSuite.output.fileCount} files (HTML ${formatBytes(headSuite.output.htmlBytes)}, JS ${formatBytes(headSuite.output.jsBytes)}, CSS ${formatBytes(headSuite.output.cssBytes)})`,
     ];
 
     if (phaseNames.length > 0) {
@@ -188,7 +336,7 @@ function formatComparisonMarkdown(
 
   lines.push(
     "",
-    "<sub>Legend: 🟢 faster (≤ -5% and ≥ 100ms) · 🔴 slower (≥ +5% and ≥ 100ms) · ⚪ within noise threshold</sub>",
+    "<sub>Legend: 🟢 faster (≤ -5% and ≥ 100ms) · 🔴 slower (≥ +5% and ≥ 100ms) · ⚪ within noise threshold · Peak RSS measures the Greenwood Node process (excludes external Chromium processes).</sub>",
   );
 
   if (detailSections.length > 0) {
@@ -237,4 +385,4 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   });
 }
 
-export { COMMENT_MARKER, formatComparisonMarkdown };
+export { COMMENT_MARKER, formatComparisonMarkdown, validateBenchmarkReport };

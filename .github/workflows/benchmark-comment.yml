@@ -6,6 +6,7 @@ on:
     types: [completed]
 
 permissions:
+  contents: read
   pull-requests: write
   actions: read
 
@@ -15,6 +16,18 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Check out only trusted reporting code from the default branch (never PR code).
+      - name: Checkout trusted benchmark formatter
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: benchmarks
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+
       - name: Download benchmark report artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -23,20 +36,28 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: benchmark-artifact
 
-      - name: Post or update PR comment
+      - name: Validate report and post or update PR comment
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
+            const { execFileSync } = require("node:child_process");
             const fs = require("node:fs");
             const marker = "<!-- greenwood-benchmark -->";
-            const prNumber = Number.parseInt(
-              fs.readFileSync("benchmark-artifact/pr-number.txt", "utf-8").trim(),
-              10,
-            );
-            const body = fs.readFileSync("benchmark-artifact/report.md", "utf-8");
+            const maxCommentLength = 60000;
+            const workflowRun = context.payload.workflow_run;
 
+            // Prefer GitHub's trusted workflow_run.pull_requests metadata; fall back to
+            // pr-number.txt only for fork PRs where pull_requests is empty, then verify head_sha.
+            let prNumber = workflowRun?.pull_requests?.[0]?.number;
             if (!Number.isInteger(prNumber)) {
-              core.setFailed("Invalid or missing PR number in benchmark-artifact/pr-number.txt");
+              const rawPr = fs.readFileSync("benchmark-artifact/pr-number.txt", "utf-8").trim();
+              if (/^\d+$/.test(rawPr)) {
+                prNumber = Number.parseInt(rawPr, 10);
+              }
+            }
+
+            if (!Number.isInteger(prNumber) || prNumber <= 0) {
+              core.setFailed("Unable to determine a valid PR number for this benchmark run.");
               return;
             }
 
@@ -46,8 +67,39 @@ jobs:
               pull_number: prNumber,
             });
 
+            if (pr.state !== "open") {
+              core.info(`PR #${prNumber} is ${pr.state}; skipping comment.`);
+              return;
+            }
+
+            if (pr.head.sha !== workflowRun.head_sha) {
+              core.info(
+                `PR #${prNumber} head (${pr.head.sha}) does not match workflow_run head_sha (${workflowRun.head_sha}); skipping comment.`,
+              );
+              return;
+            }
+
             if (!pr.labels.some((label) => label.name === "benchmark")) {
               core.info(`PR #${prNumber} does not have the "benchmark" label; skipping comment.`);
+              return;
+            }
+
+            // Generate Markdown from validated JSON using trusted default-branch compare.ts
+            // rather than trusting report.md from the untrusted PR artifact.
+            const body = execFileSync(
+              process.execPath,
+              [
+                "benchmarks/compare.ts",
+                "--base",
+                "benchmark-artifact/base.json",
+                "--head",
+                "benchmark-artifact/head.json",
+              ],
+              { encoding: "utf-8", maxBuffer: 1024 * 1024 },
+            );
+
+            if (!body.startsWith(marker) || body.length > maxCommentLength) {
+              core.setFailed("Generated benchmark comment failed validation or size check.");
               return;
             }
 

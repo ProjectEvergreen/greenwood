@@ -317,20 +317,22 @@ Run all suites from the repository root (defaults to 1 warmup and 3 measured run
 $ pnpm run bench
 ```
 
-Filter to specific suites, adjust iteration counts, or write JSON output:
+Filter to specific suites, adjust iteration counts, or write JSON output to _benchmarks/results/_:
 
 ```shell
-$ node benchmarks/run.ts --suites markdown-500,fullstack-ssr --runs 3 --output benchmarks/.work/head.json
+$ node benchmarks/run.ts --suites markdown-500,fullstack-ssr --runs 3 --output benchmarks/results/head.json
 ```
 
-Synthetic suites are generated into _benchmarks/.work/_ and removed after each run. Pass `--keep` to leave the generated source and build output on disk for inspection.
+Synthetic suites are generated into _benchmarks/.work/_ and removed after each run (pass `--keep` to leave the generated source and build output on disk for inspection). Saved JSON reports under _benchmarks/results/_ are gitignored and preserved across runs.
+
+> 🗒️ _Peak RSS measures the Greenwood Node.js process and does not include separate Chromium processes launched by Puppeteer (such as in the `www` suite)._
 
 ### Comparing Runs
 
 Compare two saved JSON reports:
 
 ```shell
-$ pnpm run bench:compare -- --base base.json --head head.json
+$ pnpm run bench:compare --base benchmarks/results/base.json --head benchmarks/results/head.json
 ```
 
 To run an interleaved A/B comparison between two local checkouts or worktrees (which reduces machine variance):
@@ -341,7 +343,7 @@ $ node benchmarks/ab.ts --base-dir /path/to/base --head-dir /path/to/head --runs
 
 ### Pull Request Benchmarks
 
-Adding the `benchmark` label to a pull request triggers the [Benchmarks](./.github/workflows/benchmark.yml) workflow, which runs an interleaved A/B comparison of the PR head against its base commit on the same runner and posts (or updates) a summary comment on the PR via [Benchmark PR Comment](./.github/workflows/benchmark-comment.yml). You can also run it manually from the Actions tab via `workflow_dispatch`.
+Adding the `benchmark` label to a pull request triggers the [Benchmarks](./.github/workflows/benchmark.yml) workflow, which runs an interleaved A/B comparison of the PR's prospective merge commit (`refs/pull/<N>/merge`) against its base commit on the same runner. Once complete, [Benchmark PR Comment](./.github/workflows/benchmark-comment.yml) verifies the PR revision and renders/posts a summary comment from the validated JSON results. You can also run it manually from the Actions tab via `workflow_dispatch`.
 
 ## Dependency Management
 
