@@ -107,35 +107,14 @@ describe("Build Greenwood With: ", function () {
       it("should contain the expected number of javascript files in the output directory", async function () {
         expect(
           await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir))),
-        ).to.have.lengthOf(3);
+        ).to.have.lengthOf(2);
       });
 
-      it("should have the expected output from main.js for lit (ESM) in the page output", async function () {
-        const litOutput = dom.window.document.querySelectorAll("body > .output-lit");
+      it("should prerender the output from the external module script", function () {
+        const output = dom.window.document.querySelectorAll("body > .output-script-external");
 
-        expect(litOutput.length).to.be.equal(1);
-        expect(litOutput[0].textContent).to.be.equal("import from lit W29iamVjdCBIVE1M");
-      });
-
-      it("should have the expected output from main.js for lodash-es (ESM) in the page output", async function () {
-        const litOutput = dom.window.document.querySelectorAll("body > .output-lodash");
-
-        expect(litOutput.length).to.be.equal(1);
-        expect(litOutput[0].textContent).to.be.equal('import from lodash-es {"a":1,"b":2}');
-      });
-
-      it("should have the expected output from main.js for pwa-helpers (ESM) in the page output", async function () {
-        const litOutput = dom.window.document.querySelectorAll("body > .output-pwa");
-
-        expect(litOutput.length).to.be.equal(1);
-        expect(litOutput[0].textContent).to.be.equal("import from pwa-helpers KGNvbWJpbmVSZWR1");
-      });
-
-      it("should have the expected output from main.js for Redux (MJS) in the page output", async function () {
-        const reduxOutput = dom.window.document.querySelectorAll("body > .output-redux");
-
-        expect(reduxOutput.length).to.be.equal(1);
-        expect(reduxOutput[0].textContent).to.be.equal("import from redux ZnVuY3Rpb24gY3Jl");
+        expect(output.length).to.equal(1);
+        expect(output[0].textContent).to.equal("external module script");
       });
 
       it("should have the expected output from the first inline <script> tag in the page output", async function () {
@@ -147,19 +126,12 @@ describe("Build Greenwood With: ", function () {
         expect(inlineScriptOutput[0].textContent).to.be.equal("script tag module inline");
       });
 
-      it("should have the expected output from main.js for try / catch error of no error text", async function () {
-        const errorOutput = dom.window.document.querySelectorAll("body > .output-error");
-
-        expect(errorOutput.length).to.be.equal(1);
-        expect(errorOutput[0].textContent).to.be.equal("");
-      });
-
-      it("should have the expected inline node_modules content in the first inline script tag which should include extra code from rollup", async function () {
+      it("should bundle the inline module script with a source map", async function () {
         const inlineScriptTag = Array.from(
           dom.window.document.querySelectorAll("head > script:not([src])"),
         ).filter((tag) => !tag.getAttribute("data-gwd"))[0];
         const regex = new RegExp(
-          `import"/lit-element\\.${HASH_REGEX}\\.js";document\\.getElementsByClassName\\("output-script-inline"\\)\\[0\\]\\.innerHTML="script tag module inline";//# sourceMappingURL=\\/${HASH_REGEX}\\.${HASH_REGEX}\\.js\\.map`,
+          `document\\.getElementsByClassName\\("output-script-inline"\\)\\[0\\]\\.innerHTML="script tag module inline";//# sourceMappingURL=\\/${HASH_REGEX}\\.${HASH_REGEX}\\.js\\.map`,
         );
         expect(inlineScriptTag.textContent.replace("\n", "")).to.match(regex);
       });

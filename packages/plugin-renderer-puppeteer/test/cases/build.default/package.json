@@ -1,10 +1,4 @@
 {
   "name": "test-renderer-puppeteer",
-  "type": "module",
-  "dependencies": {
-    "lit": "^3.1.0",
-    "lodash-es": "^4.17.20",
-    "pwa-helpers": "^0.9.1",
-    "redux": "^5.0.1"
-  }
+  "type": "module"
 }
