@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-postcss",
-  "version": "0.36.0-alpha.0",
+  "version": "0.36.0-alpha.1",
   "description": "A Greenwood plugin for loading PostCSS configuration and applying it to your CSS.",
   "repository": {
     "type": "git",
@@ -35,7 +35,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@greenwood/cli": "^0.35.0"
+    "@greenwood/cli": "^0.36.0-alpha.1"
   },
   "dependencies": {
     "postcss": "^8.4.49",
