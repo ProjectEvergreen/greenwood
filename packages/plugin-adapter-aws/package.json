@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-adapter-aws",
-  "version": "0.36.0-alpha.0",
+  "version": "0.36.0-alpha.1",
   "description": "A Greenwood plugin for supporting AWS serverless and edge runtimes.",
   "repository": {
     "type": "git",
@@ -36,7 +36,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@greenwood/cli": "^0.35.0"
+    "@greenwood/cli": "^0.36.0-alpha.1"
   },
   "devDependencies": {
     "@greenwood/cli": "workspace:*",
