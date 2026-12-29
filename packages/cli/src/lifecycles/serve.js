@@ -208,23 +208,17 @@ async function getDevServer(compilation) {
       if (page) {
         try {
           const source = await new Response(ctx.body).text();
-          let html = source;
+          let html = await interceptInlineResources(source, page, compilationCopy, resourcePlugins);
 
           if (renderer?.executeModuleUrl && shouldPrerender(page, compilationCopy.config)) {
             const params = page.segment
               ? getParamsFromSegment(compilationCopy, page.segment, url.pathname)
               : undefined;
 
-            html = await executePageScripts(compilationCopy, renderer, null, page, source, params);
+            html = await executePageScripts(compilationCopy, renderer, null, page, html, params);
           }
 
-          ctx.body = await interceptInlineResources(
-            html,
-            source,
-            page,
-            compilationCopy,
-            resourcePlugins,
-          );
+          ctx.body = html;
         } catch (error) {
           ctx.status = 500;
           ctx.body = "Error prerendering page. Check the terminal for details.";

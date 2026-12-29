@@ -23,6 +23,7 @@
  *     dot.svg
  *   layouts/
  *     app.html
+ *     ssr.html
  *   pages/
  *     api/
  *       fragment.js
@@ -156,24 +157,42 @@ describe("Develop Greenwood With: ", function () {
     });
 
     describe("SSR page with inline tags", function () {
+      let contents;
       let document;
 
       before(async function () {
         const response = await fetch(`${hostname}/ssr/`);
 
-        document = new JSDOM(await response.text()).window.document;
+        contents = await response.text();
+        document = new JSDOM(contents).window.document;
       });
 
-      it("should apply the plugin to an inline <style> tag from the layout", function () {
-        expect(document.querySelector("style#app-layout").textContent).to.contain(
+      it("should apply the plugin to an inline <style> tag in the <head> of the layout", function () {
+        expect(document.querySelector("head style#app-layout").textContent).to.contain(
+          "content:'transformed'",
+        );
+      });
+
+      it("should apply the plugin to inline tags in the <body> of the app and page layouts", function () {
+        expect(document.querySelector("body script#app-layout-body").textContent).to.contain(
+          "layout transformed",
+        );
+        expect(document.querySelector("body style#page-layout").textContent).to.contain(
           "content:'transformed'",
         );
       });
 
       it("should not change inline tags in the server rendered content", function () {
-        expect(document.querySelector("script#ssr-content").textContent).to.equal(
+        expect(document.querySelector("main > script#ssr-content").textContent).to.equal(
           'console.log("__MARK__");',
         );
+        expect(document.querySelector("main > style#ssr-style").textContent).to.equal(
+          'h1::before { content: "__MARK__"; }',
+        );
+      });
+
+      it("should not leave Greenwood's markers in the response", function () {
+        expect(contents).to.not.contain("greenwood-rendered");
       });
     });
 

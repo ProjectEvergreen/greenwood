@@ -1,5 +1,9 @@
 import { parse, HTMLElement, TextNode } from "node-html-parser";
 
+// Boundaries around the content an SSR page renders for each request, so development can tell it from the layouts.
+const RENDERED_START_MARKER = "<!-- greenwood-rendered-start -->";
+const RENDERED_END_MARKER = "<!-- greenwood-rendered-end -->";
+
 // Parse HTML while preserving comments, whitespace, and raw-text contents.
 function parseHtml(contents) {
   return parse(contents, {
@@ -58,4 +62,12 @@ function removeOptimizationAttributes(contents) {
   return root.toString();
 }
 
-export { parseHtml, setHtmlText, createHtmlElement, insertHtml, removeOptimizationAttributes };
+export {
+  RENDERED_START_MARKER,
+  RENDERED_END_MARKER,
+  parseHtml,
+  setHtmlText,
+  createHtmlElement,
+  insertHtml,
+  removeOptimizationAttributes,
+};

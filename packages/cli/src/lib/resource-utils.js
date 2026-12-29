@@ -5,8 +5,13 @@ import {
   getResolvedHrefFromPathnameShortcut,
   isPackageResourcePath,
 } from "./node-modules-utils.js";
-import { getMatchingPageByRoute, isStaticPage } from "../lib/graph-utils.js";
-import { parseHtml, setHtmlText } from "./html-utils.js";
+import { getMatchingPageByRoute } from "../lib/graph-utils.js";
+import {
+  RENDERED_START_MARKER,
+  RENDERED_END_MARKER,
+  parseHtml,
+  setHtmlText,
+} from "./html-utils.js";
 import { parse } from "node-html-parser";
 import { asyncMap } from "./async-utils.js";
 
@@ -346,14 +351,17 @@ async function interceptInlineResource(type, contents, context, plugins) {
 }
 
 // Apply resource plugins to the inline <style> and <script> tags of a page in development.
-// `source` is the page before prerendering, since builds leave tags added by prerendering alone.
-async function interceptInlineResources(html, source, page, compilation, plugins) {
-  const root = parseHtml(html);
-  // builds only process the layouts of dynamic pages, not the content rendered for each request
-  const scope = isStaticPage(page, compilation.config) ? root : root.querySelector("head");
+// Like builds, this runs before prerendering and leaves the content rendered for each request alone.
+async function interceptInlineResources(html, page, compilation, plugins) {
+  const renderedMatch = html.match(
+    new RegExp(`${RENDERED_START_MARKER}(.*?)${RENDERED_END_MARKER}`, "s"),
+  );
+  const placeholder = `${RENDERED_START_MARKER}${RENDERED_END_MARKER}`;
+  const template = renderedMatch ? html.replace(renderedMatch[0], () => placeholder) : html;
+  const root = parseHtml(template);
   let hasChanges = false;
 
-  for (const tag of scope?.querySelectorAll("style, script") ?? []) {
+  for (const tag of root.querySelectorAll("style, script")) {
     const type = tag.localName;
     const contents = tag.rawText;
     const isSupported =
@@ -362,7 +370,7 @@ async function interceptInlineResources(html, source, page, compilation, plugins
         tag.getAttribute("data-gwd-opt") !== "none" &&
         isPrerenderScript(tag));
 
-    if (!contents || !isSupported || !source.includes(contents)) {
+    if (!contents || !isSupported) {
       continue;
     }
 
@@ -387,7 +395,9 @@ async function interceptInlineResources(html, source, page, compilation, plugins
     }
   }
 
-  return hasChanges ? root.toString() : html;
+  const intercepted = hasChanges ? root.toString() : template;
+
+  return renderedMatch ? intercepted.replace(placeholder, () => renderedMatch[1]) : intercepted;
 }
 
 function isLocalLink(url = "") {
