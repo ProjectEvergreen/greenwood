@@ -1,7 +1,7 @@
 /*
  * Use Case
  * Run Greenwood build command with GraphQL calls to get data about the projects graph using MenuQuery, simulating
- * a site navigation based on top level page routes.  Also uses LitElement.
+ * a site navigation based on top level page routes.  Uses a vanilla custom element.
  *
  * Needs prerender to be true to get SSR and client side GQL fetching.
  *

@@ -1,22 +1,12 @@
-import { html, LitElement } from "lit";
 import client from "@greenwood/plugin-graphql/src/core/client.js";
 
-class PostsListTemplate extends LitElement {
-  static get properties() {
-    return {
-      posts: {
-        type: Array,
-      },
-    };
-  }
-
+class PostsListTemplate extends HTMLElement {
   constructor() {
     super();
     this.posts = [];
   }
 
   async connectedCallback() {
-    super.connectedCallback();
     const response = await client.query({
       query: `
         query {
@@ -35,18 +25,20 @@ class PostsListTemplate extends LitElement {
     this.posts = response.data.graph
       .filter((page) => page.route.indexOf("/blog/") >= 0)
       .filter((page) => page.id !== "index");
+    this.render();
   }
 
   render() {
     const { posts } = this;
 
-    return html`
+    this.innerHTML = `
       <h1>My Posts</h1>
 
       <div class="posts">
         <ul>
-          ${posts.map((post) => {
-            return html`
+          ${posts
+            .map((post) => {
+              return `
               <li>
                 <a href="${post.route}" title="Click to read my ${post.title} blog post"
                   >${post.title}</a
@@ -55,7 +47,8 @@ class PostsListTemplate extends LitElement {
                 <span class="date">On: ${post.data.date}</span>
               </li>
             `;
-          })}
+            })
+            .join("")}
         </ul>
       </div>
     `;

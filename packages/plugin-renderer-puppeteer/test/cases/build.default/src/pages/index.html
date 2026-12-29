@@ -4,8 +4,6 @@
     <title>My App</title>
     <script type="module" src="../scripts/main.js"></script>
     <script type="module">
-      import { html } from "lit";
-
       document.getElementsByClassName("output-script-inline")[0].innerHTML =
         "script tag module inline";
     </script>
@@ -18,11 +16,7 @@
       <app-card></app-card>
     </app-container>
 
-    <span class="output-lit"></span>
-    <span class="output-lodash"></span>
-    <span class="output-pwa"></span>
-    <span class="output-redux"></span>
+    <span class="output-script-external"></span>
     <span class="output-script-inline"></span>
-    <span class="output-error"></span>
   </body>
 </html>

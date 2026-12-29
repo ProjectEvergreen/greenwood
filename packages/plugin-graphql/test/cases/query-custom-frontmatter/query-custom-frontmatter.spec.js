@@ -1,7 +1,7 @@
 /*
  * Use Case
  * Run Greenwood build command with GraphQL calls to get data about the projects graph using ChildrenQuery, simulating
- * a link of blog posts derivered from a pages/blog directory with custom frontmatter.  Also uses LitElement.
+ * a link of blog posts derivered from a pages/blog directory with custom frontmatter.  Uses a vanilla custom element.
  *
  * Needs prerender to be true to get SSR and client side GQL fetching.
  *
@@ -129,7 +129,7 @@ describe("Build Greenwood With: ", function () {
         expect(authors.length).to.be.equal(2);
         expect(dates.length).to.be.equal(2);
 
-        // account for dynamic hydration markers added by lit
+        // allow whitespace between the label and value
         expect(authors[0].innerHTML).to.match(/Written By:(.*.)someone@blog.com/);
         expect(dates[0].innerHTML).to.match(/On:(.*.)07.08.2020/);
 
