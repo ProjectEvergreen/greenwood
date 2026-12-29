@@ -423,6 +423,24 @@ Use [npm staged publishing](https://docs.npmjs.com/staged-publishing/) once to r
 
 > _If **Publish** stopped with a 404, confirm the package name is correct and the package is missing from npm.  Stage the package from the commit on `master` immediately before the release PR merged.  Configure trusted publishing, immediately reject the staged version and verify the placeholder as described above.  Then [re-run all jobs on the original Publish run](#recovering-a-release)._
 
+### Retiring a Package
+
+[Deprecate the package on npm](https://docs.npmjs.com/deprecating-and-undeprecating-packages-or-package-versions/) so existing projects can still install published versions.  Do not unpublish them.
+
+1. Wait for the package's final release to finish.  If there's a replacement, confirm it's available in a stable release.
+1. Prepare a regular PR to remove the package directory under _packages/_ and its workspace references.  Run `pnpm install` from the repo root and include the updated lockfile.  **Leave the PR open** until the npm steps below are complete.
+1. Have a maintainer with npm access and 2FA enabled [deprecate all versions](https://docs.npmjs.com/cli/v11/commands/npm-deprecate/) locally.  Substitute the package name and a message explaining what users should do next.
+
+   ```sh
+   npm deprecate @greenwood/plugin-example "This package is retired. Use @greenwood/plugin-replacement instead."
+   npm view @greenwood/plugin-example deprecated
+   ```
+
+1. Confirm the second command returns the deprecation message.
+1. On npmjs.com, open the retired package's **Settings → Trusted publishing** and remove its `publish.yml` connection.  Keep the package under the `@greenwood` scope with its existing 2FA restrictions.
+1. Merge the removal PR **before running Prepare Release again**.  The [release scripts](./scripts/release/manifests.ts) discover packages from `packages/*/package.json`, so npm deprecation alone won't exclude the package.
+1. Confirm the next release PR excludes the retired package.
+
 ### Recovering a Release
 
 If preparation fails, check the workflow logs before retrying.  If publishing fails partway through, fix the cause and **re-run all jobs on the original [Publish](./.github/workflows/publish.yml) run**.  The tag must still point to the same commit.  `lerna publish from-package` skips versions already published.  If verification reports an incorrect dist-tag, check npm before retrying as skipping a version also leaves its tags unchanged.
