@@ -653,7 +653,7 @@ const getRollupConfigForBrowserScripts = async (compilation) => {
       },
       plugins: [
         greenwoodResourceLoader(compilation, true),
-        nodeResolve(),
+        nodeResolve({ preferBuiltins: false }),
         greenwoodSyncPageResourceBundlesPlugin(compilation),
         greenwoodSyncImportAttributes(compilation),
         greenwoodImportMetaUrl(compilation),
