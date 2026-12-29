@@ -1,6 +1,7 @@
 /*
  * Use Case
  * Run Greenwood build command with no config and emplty page layouts.
+ * https://github.com/ProjectEvergreen/greenwood/issues/1961
  *
  * User Result
  * Should generate a bare bones Greenwood build.
@@ -16,6 +17,7 @@
  *   pages/
  *     index.html
  *   layouts/
+ *     app.html
  *     page.html
  */
 import { expect } from "chai";
@@ -84,6 +86,13 @@ describe("Build Greenwood With: ", function () {
 
           expect(h2.length).to.be.equal(1);
           expect(h2[0].textContent).to.be.equal("Quick Start");
+        });
+
+        it("should keep the contents of an app layout with no <body> tag around the page", function () {
+          const { body } = dom.window.document;
+
+          expect(body.children.length).to.be.equal(1);
+          expect(body.querySelectorAll("main.app > div > h2").length).to.be.equal(1);
         });
 
         it("should have expected content output tag in the <body>", function () {

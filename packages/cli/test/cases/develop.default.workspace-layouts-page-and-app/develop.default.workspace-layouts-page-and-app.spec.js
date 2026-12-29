@@ -19,10 +19,12 @@
  * src/
  *   layouts/
  *     app.html
+ *     no-body.html
  *     page.html
  *   pages/
  *     about.html
  *     index.html
+ *     layout-no-body.html
  *     no-tags.html
  *   scripts/
  *     app-layout.js
@@ -235,6 +237,35 @@ describe("Develop Greenwood With: ", function () {
 
         expect(headings.length).to.equal(1);
         expect(headings[0].textContent).to.equal("No tags page");
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1961
+    describe("a page layout with NO <body> tag, using layouts/no-body.html", function () {
+      let contents;
+      let noBodyDom;
+
+      before(async function () {
+        const noBodyResponse = await fetch(`${hostname}/layout-no-body/`, {
+          headers: {
+            accept: "text/html",
+          },
+        });
+
+        contents = await noBodyResponse.text();
+        noBodyDom = new JSDOM(contents);
+      });
+
+      it("should have one <title> tag, from the layout", function () {
+        expect(noBodyDom.window.document.title).to.equal("No Body Layout");
+        expect(contents.match(/<title/g).length).to.equal(1);
+      });
+
+      it("should have the page content in the layout outlet", function () {
+        const headings = noBodyDom.window.document.querySelectorAll("body > main.no-body > h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("Layout no body page");
       });
     });
   });

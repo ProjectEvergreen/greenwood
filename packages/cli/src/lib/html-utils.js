@@ -9,7 +9,7 @@ function parseHtml(contents) {
   });
 }
 
-// Parse a page, adding the <html>, <head> and <body> tags a browser would infer when a document omits them.
+// Parse a page or layout, adding the <html>, <head> and <body> tags a browser would infer when a document omits them.
 // parse5 only decides where the head and body start and end, the markup itself is kept as authored.
 // Fragments, meaning no doctype and none of those tags, are not documents and are left alone.
 // https://html.spec.whatwg.org/multipage/syntax.html#optional-tags

@@ -68,7 +68,7 @@ async function mergeContentIntoLayout(
 ) {
   const activeFrontmatterTitleKey = "${globalThis.page.title}";
   // keep comments, especially for SSR placeholder markers
-  const parentRoot = parentContents ? parseHtml(parentContents) : null;
+  const parentRoot = parentContents ? parseHtmlDocument(parentContents) : null;
   const childRoot = parseHtmlDocument(childContents);
   let mergedContents = "";
 

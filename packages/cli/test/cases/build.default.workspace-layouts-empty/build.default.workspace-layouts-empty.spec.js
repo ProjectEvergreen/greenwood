@@ -17,11 +17,19 @@
  * User Workspace
  * src/
  *   layouts/
+ *     fragment.html
+ *     no-body.html
+ *     no-head.html
+ *     no-outlet.html
  *     wrapper.html
  *   pages/
  *     base.html
  *     comment.html
  *     index.html
+ *     layout-fragment.html
+ *     layout-no-body.html
+ *     layout-no-head.html
+ *     layout-no-outlet.html
  *     no-body-layout.html
  *     no-body.html
  *     no-head.html
@@ -281,6 +289,94 @@ describe("Build Greenwood With: ", function () {
 
           expect(headingTags.length).to.equal(1);
           expect(headingTags[0].textContent).to.equal("This is the no body layout page.");
+        });
+      });
+
+      [
+        {
+          description: "NO <body> tag",
+          layout: "no-body",
+          title: "No Body Layout",
+        },
+        {
+          description: "NO <head> tag",
+          layout: "no-head",
+          title: "No Head Layout",
+        },
+        {
+          description: "NO <html>, <head> or <body> tags",
+          layout: "fragment",
+          title: "",
+        },
+      ].forEach(({ description, layout, title }) => {
+        describe(`Page layout with ${description}, using layouts/${layout}.html`, function () {
+          let contents;
+          let dom;
+
+          before(async function () {
+            const pageUrl = new URL(`layout-${layout}/index.html`, this.context.publicDir);
+
+            contents = await fs.readFile(pageUrl, "utf-8");
+            dom = await JSDOM.fromFile(fileURLToPath(pageUrl));
+          });
+
+          it("should have the expected <title> in the <head>", function () {
+            expect(dom.window.document.querySelector("head > title").textContent).to.equal(title);
+          });
+
+          it("should have one doctype, <html>, <head>, <title> and <body> tag", function () {
+            ["<!doctype", "<html", "<head", "<title", "<body"].forEach((tag) => {
+              expect(contents.match(new RegExp(tag, "gi")).length).to.equal(1);
+            });
+          });
+
+          it("should only have the layout and the page content in the <body> tag", function () {
+            const { body } = dom.window.document;
+
+            expect(body.children.length).to.equal(1);
+            expect(body.querySelector(`main.${layout} > h1`).textContent).to.equal(
+              `This is the layout ${layout} page.`,
+            );
+          });
+        });
+      });
+
+      describe("Page layout with NO <head> tag, using layouts/no-head.html", function () {
+        let dom;
+
+        before(async function () {
+          dom = await JSDOM.fromFile(
+            fileURLToPath(new URL("layout-no-head/index.html", this.context.publicDir)),
+          );
+        });
+
+        it("should have the <meta> and <link> tags of the layout in the <head>", function () {
+          const { head } = dom.window.document;
+
+          expect(head.querySelectorAll('meta[name="description"]').length).to.equal(1);
+          expect(head.querySelectorAll('link[rel="stylesheet"]').length).to.equal(1);
+        });
+
+        it("should keep the <html> and <body> attributes of the layout", function () {
+          const { body, documentElement } = dom.window.document;
+
+          expect(documentElement.getAttribute("lang")).to.equal("en");
+          expect(body.getAttribute("class")).to.equal("no-head-layout");
+        });
+      });
+
+      describe("Page layout with NO <body> tag and no outlet, using layouts/no-outlet.html", function () {
+        it("should keep the contents of the layout", async function () {
+          const dom = await JSDOM.fromFile(
+            fileURLToPath(new URL("layout-no-outlet/index.html", this.context.publicDir)),
+          );
+          const { body } = dom.window.document;
+
+          expect(dom.window.document.title).to.equal("No Outlet Layout");
+          expect(body.children.length).to.equal(1);
+          expect(body.querySelector("p.no-outlet").textContent).to.equal(
+            "This is the no outlet layout.",
+          );
         });
       });
 
