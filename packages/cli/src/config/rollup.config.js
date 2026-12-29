@@ -88,28 +88,31 @@ function greenwoodResourceLoader(compilation, browser = false) {
 
   return {
     name: "greenwood-resource-loader",
-    async resolveId(id, importer, options) {
+    async resolveId(id, importer, { attributes, custom, isEntry, importerRawId }) {
       if (isRollupVirtualModule(id) || isRollupVirtualModule(importer)) {
         return null;
       }
 
+      // Keep the full importer ID for Rollup, but use its path without encoded import attributes for file URLs.
+      const resolveOptions = { attributes, custom, isEntry, skipSelf: true };
+
       // Runtime imports use file URLs on Windows, convert them only when Rollup resolves them.
       if (id.startsWith("file:")) {
-        return this.resolve(fileUrlToModulePath(id), importer, { ...options, skipSelf: true });
+        return this.resolve(fileUrlToModulePath(id), importer, resolveOptions);
       }
 
       const { userWorkspace, scratchDir } = compilation.context;
 
       // Ask the bundler where the entry file lives, keeping its workspace URL so that
       // CSS imported by a linked script can reuse the stylesheet from a <link>.
-      if (browser && options.isEntry && !importer && path.isAbsolute(id)) {
+      if (browser && isEntry && !importer && path.isAbsolute(id)) {
         const entryUrl = modulePathToFileUrl(id);
 
         if (!entryUrl.pathname.startsWith(userWorkspace.pathname)) {
           return null;
         }
 
-        const resolved = await this.resolve(id, importer, { ...options, skipSelf: true });
+        const resolved = await this.resolve(id, importer, resolveOptions);
 
         if (resolved && !resolved.external && path.isAbsolute(resolved.id)) {
           const resolvedUrl = modulePathToFileUrl(resolved.id);
@@ -127,7 +130,7 @@ function greenwoodResourceLoader(compilation, browser = false) {
         return null;
       }
 
-      const importerUrl = modulePathToFileUrl(importer);
+      const importerUrl = modulePathToFileUrl(importerRawId);
       const importerPath = normalizePathnameForWindows(importerUrl);
       const isUserWorkspaceImporter = importerPath.startsWith(
         normalizePathnameForWindows(userWorkspace),
@@ -137,10 +140,11 @@ function greenwoodResourceLoader(compilation, browser = false) {
       // Rollup's Node resolver rejects #/ aliases.
       // Resolve this syntax with our Node-compatible resolver, then let Rollup load and bundle the resulting file.
       if (id.startsWith("#/")) {
-        return this.resolve(fileUrlToModulePath(resolve(id, importerUrl)), importer, {
-          ...options,
-          skipSelf: true,
-        });
+        return this.resolve(
+          fileUrlToModulePath(resolve(id, importerUrl)),
+          importer,
+          resolveOptions,
+        );
       }
 
       if (!id.startsWith(".")) {
@@ -148,7 +152,7 @@ function greenwoodResourceLoader(compilation, browser = false) {
       }
 
       const linkedImporter = linkedUrls.get(importerUrl.href);
-      const type = options.attributes?.type;
+      const type = attributes?.type;
       const isAsset = browser && externalizedResources.includes(type);
       let resolvedUrl = new URL(id, importerUrl);
 
@@ -193,12 +197,12 @@ function greenwoodResourceLoader(compilation, browser = false) {
 
       console.warn(`unable to resolve \`${id}\` as imported by => ${importer}`);
     },
-    async load(id) {
+    async load(id, { rawId }) {
       if (isRollupVirtualModule(id)) {
         return null;
       }
 
-      let idUrl = modulePathToFileUrl(id);
+      let idUrl = modulePathToFileUrl(rawId);
       const { pathname } = idUrl;
       const extension = pathname.split(".").pop();
       const headers = {
@@ -264,9 +268,9 @@ function greenwoodSyncPageResourceBundlesPlugin(compilation) {
       const bundlesById = new Map();
 
       // Rollup keys bundles by output filename, but Greenwood needs to look them up by source path
-      for (const { facadeModuleId, fileName } of Object.values(bundles)) {
-        if (facadeModuleId && !isRollupVirtualModule(facadeModuleId)) {
-          bundlesById.set(facadeModuleId.replaceAll("\\", "/"), fileName);
+      for (const { facadeModuleRawId, fileName } of Object.values(bundles)) {
+        if (facadeModuleRawId && !isRollupVirtualModule(facadeModuleRawId)) {
+          bundlesById.set(facadeModuleRawId.replaceAll("\\", "/"), fileName);
         }
       }
 
@@ -351,7 +355,7 @@ function greenwoodImportMetaUrl(compilation) {
   return {
     name: "greenwood-import-meta-url",
 
-    async transform(code, id) {
+    async transform(code, id, { rawId }) {
       if (isRollupVirtualModule(id)) {
         return null;
       }
@@ -370,7 +374,7 @@ function greenwoodImportMetaUrl(compilation) {
         .map((plugin) => {
           return plugin.provider(compilation);
         });
-      let idUrl = modulePathToFileUrl(id);
+      let idUrl = modulePathToFileUrl(rawId);
       const headers = {
         Accept: "text/javascript",
       };
@@ -431,7 +435,7 @@ function greenwoodImportMetaUrl(compilation) {
             const relativeAssetPath = getMetaImportPath(node);
 
             assetUrls.push({
-              url: new URL(relativeAssetPath, modulePathToFileUrl(id)),
+              url: new URL(relativeAssetPath, modulePathToFileUrl(rawId)),
               relativeAssetPath,
             });
           }
@@ -647,9 +651,6 @@ const getRollupConfigForBrowserScripts = async (compilation) => {
           }
         },
         sourcemap: true,
-        // force import attributes (`with`) until Rollup properly emits import attributes by default (currently uses `assert`)
-        // https://github.com/rollup/rollup/issues/5685#issuecomment-2379581091
-        importAttributesKey: "with",
       },
       plugins: [
         greenwoodResourceLoader(compilation, true),
@@ -703,9 +704,6 @@ const getRollupConfigForApiRoutes = async (compilation) => {
         dir: normalizePathnameForWindows(apiOutputDir),
         entryFileNames: `${id}.js`,
         chunkFileNames: `${id}.[hash].js`,
-        // force import attributes (`with`) until Rollup properly emits import attributes by default (currently uses `assert`)
-        // https://github.com/rollup/rollup/issues/5685#issuecomment-2379581091
-        importAttributesKey: "with",
       },
       plugins: [
         greenwoodResourceLoader(compilation),
@@ -749,9 +747,6 @@ const getRollupConfigForSsrPages = async (compilation, inputs) => {
         dir: normalizePathnameForWindows(outputDir),
         entryFileNames: `${id}.route.js`,
         chunkFileNames: `${id}.route.chunk.[hash].js`,
-        // force import attributes (`with`) until Rollup properly emits import attributes by default (currently uses `assert`)
-        // https://github.com/rollup/rollup/issues/5685#issuecomment-2379581091
-        importAttributesKey: "with",
       },
       plugins: [
         greenwoodResourceLoader(compilation),

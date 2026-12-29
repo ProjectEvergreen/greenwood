@@ -18,6 +18,12 @@ class FooResource {
 
     body = body.replace(/interface (.*){(.*)}/s, "");
 
+    // Inline the query string as a marker so the test can verify that Greenwood
+    // preserves the original query without leaking Rollup's encoded import attributes.
+    if (url.search) {
+      body += `\nconsole.log(${JSON.stringify(url.search)});`;
+    }
+
     return new Response(body, {
       headers: new Headers({
         "Content-Type": this.contentType,

@@ -8,7 +8,7 @@ const denoLoaderHooks = {
       } catch (error) {
         throw new Error(
           "Greenwood's Deno runtime requires @rollup/wasm-node. " +
-            "Install it with `deno add --dev npm:@rollup/wasm-node@^4.59.0`.",
+            "Install it with `deno add --dev npm:@rollup/wasm-node@^5.0.0`.",
           { cause: error },
         );
       }

@@ -66,10 +66,11 @@ describe("Build Greenwood With: ", function () {
         expect(files).to.have.lengthOf(1);
       });
 
-      it("should have expected text from from my-other-custom-file.foo in the script output file", function () {
+      it("should pass only the original query to the resource plugin for an import with attributes", function () {
         const contents = fs.readFileSync(files[0], "utf-8");
 
         expect(contents).to.contain("hello from some-other-custom-file.foo!");
+        expect(contents).to.contain('console.log("?mode=demo")');
       });
     });
   });
