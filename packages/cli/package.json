@@ -95,7 +95,7 @@
     "lodash-es": "^4.17.20",
     "luxon": "^3.5.0",
     "open-props": "^1.7.4",
-    "postcss-nested": "^4.1.2",
+    "postcss-nested": "^7.0.2",
     "prismjs": "^1.21.0",
     "pwa-helpers": "^0.9.1",
     "redux": "^5.0.1",

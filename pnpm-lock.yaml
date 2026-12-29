@@ -463,8 +463,8 @@ importers:
         specifier: ^1.7.4
         version: 1.7.23
       postcss-nested:
-        specifier: ^4.1.2
-        version: 4.2.3
+        specifier: ^7.0.2
+        version: 7.0.2(postcss@8.5.35)
       prismjs:
         specifier: ^1.21.0
         version: 1.30.0
@@ -764,8 +764,8 @@ importers:
         specifier: ^6.2.0
         version: 6.2.0(@spectrum-css/tokens@16.0.2)
       postcss-nested:
-        specifier: ^4.1.2
-        version: 4.2.3
+        specifier: ^7.0.2
+        version: 7.0.2(postcss@8.5.35)
 
   packages/plugin-renderer-lit:
     dependencies:
@@ -854,8 +854,8 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0
       postcss-nested:
-        specifier: ^4.1.2
-        version: 4.2.3
+        specifier: ^7.0.2
+        version: 7.0.2(postcss@8.5.35)
       rehype-autolink-headings:
         specifier: ^4.0.0
         version: 4.0.0
@@ -9313,9 +9313,6 @@ packages:
   pend@1.2.0:
     resolution: {integrity: sha512-F3asv42UuXchdzt+xXqfW1OGlVBe+mxa2mqI0pg5yAHZPvFmY3Y6drSf/GQ1A86WgWEN9Kzh/WrgKa6iGcHXLg==}
 
-  picocolors@0.2.1:
-    resolution: {integrity: sha512-cMlDqaLEqfSaW8Z7N5Jw+lyIW869EzT73/F5lhtY9cLGoVxSXznfgfXMO0Z5K0o0Q2TkTXq+0KFsdnSe3jDViA==}
-
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
 
@@ -9498,8 +9495,11 @@ packages:
     peerDependencies:
       postcss: ^8.1.0
 
-  postcss-nested@4.2.3:
-    resolution: {integrity: sha512-rOv0W1HquRCamWy2kFl3QazJMMe1ku6rCFoAAH+9AcxdbpDeBr6k968MLWuLjvjMcGEip01ak09hKOEgpK9hvw==}
+  postcss-nested@7.0.2:
+    resolution: {integrity: sha512-5osppouFc0VR9/VYzYxO03VaDa3e8F23Kfd6/9qcZTUI8P58GIYlArOET2Wq0ywSl2o2PjELhYOFI4W7l5QHKw==}
+    engines: {node: '>=18.0'}
+    peerDependencies:
+      postcss: ^8.2.14
 
   postcss-nesting@10.2.0:
     resolution: {integrity: sha512-EwMkYchxiDiKUhlJGzWsD9b2zvq/r2SSubcRrgP+jujMXFzqvANLt16lJANC+5uZ6hjI7lpRmI6O8JIl+8l1KA==}
@@ -9569,10 +9569,6 @@ packages:
     engines: {node: '>=10'}
     peerDependencies:
       postcss: ^8.2.9
-
-  postcss@7.0.39:
-    resolution: {integrity: sha512-yioayjNbHn6z1/Bywyb2Y4s3yvDAeXGOyxqD+LnVOinq6Mdmd++SW2wUNVzavyyHxd6+DxzWGIuosg6P1Rj8uA==}
-    engines: {node: '>=6.0.0'}
 
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
@@ -21785,8 +21781,6 @@ snapshots:
 
   pend@1.2.0: {}
 
-  picocolors@0.2.1: {}
-
   picocolors@1.1.1: {}
 
   picomatch@2.3.2: {}
@@ -21940,10 +21934,10 @@ snapshots:
     dependencies:
       postcss: 8.5.35
 
-  postcss-nested@4.2.3:
+  postcss-nested@7.0.2(postcss@8.5.35):
     dependencies:
-      postcss: 7.0.39
-      postcss-selector-parser: 6.1.6
+      postcss: 8.5.35
+      postcss-selector-parser: 7.2.1
 
   postcss-nesting@10.2.0(postcss@8.5.35):
     dependencies:
@@ -22052,11 +22046,6 @@ snapshots:
       is-url-superb: 4.0.0
       postcss: 8.5.35
       quote-unquote: 1.0.0
-
-  postcss@7.0.39:
-    dependencies:
-      picocolors: 0.2.1
-      source-map: 0.6.1
 
   postcss@8.5.35:
     dependencies:
