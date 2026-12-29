@@ -136,7 +136,7 @@ const generateGraph = async (compilation) => {
       } else {
         const extension = `${filenameUrl.pathname.split(".").pop()}`;
         const relativePagePath = filenameUrl.pathname.replace(pagesDir.pathname, "./");
-        const isApiRoute = relativePagePath.startsWith("./api");
+        const isApiRoute = relativePagePath.startsWith("./api/");
         let isCustom = null;
 
         for (const plugin of customPageFormatPlugins) {

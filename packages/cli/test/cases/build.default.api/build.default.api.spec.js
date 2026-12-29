@@ -3,7 +3,7 @@
  * Run Greenwood build command with no config.
  *
  * User Result
- * Should generate a bare bones Greenwood build
+ * Should build the API route and API docs page while skipping unsupported files in api/.
  *
  * User Command
  * greenwood build
@@ -16,6 +16,8 @@
  *   pages/
  *     api/
  *       greeting.js
+ *       notes.txt
+ *     api-docs.html
  */
 import { expect } from "chai";
 import glob from "glob-promise";
@@ -47,15 +49,28 @@ describe("Build Greenwood With: ", function () {
     runSmokeTest(["public"]);
 
     describe("Default output", function () {
-      it("should contain no HTML files in the output directory", async function () {
+      it("should contain no HTML files at the output root", async function () {
         expect(
           await glob.promise(fileURLToPath(new URL("*.html", this.context.publicDir))),
         ).to.have.lengthOf(0);
       });
 
-      it("should contain no JS files in the output directory", async function () {
+      it("should contain no JS files at the output root", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("*.html", this.context.publicDir))),
+          await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir))),
+        ).to.have.lengthOf(0);
+      });
+
+      it("should emit api-docs.html as a regular page", async function () {
+        expect(
+          await glob.promise(fileURLToPath(new URL("api-docs/index.html", this.context.publicDir))),
+        ).to.have.lengthOf(1);
+      });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1707
+      it("should skip unsupported files in the API directory", async function () {
+        expect(
+          await glob.promise(fileURLToPath(new URL("api/**/*.txt", this.context.publicDir))),
         ).to.have.lengthOf(0);
       });
 
