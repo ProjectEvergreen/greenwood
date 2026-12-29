@@ -11,6 +11,7 @@ import { parseHtml, createHtmlElement, setHtmlText } from "./html-utils.js";
 import {
   resolve,
   packageExportsResolve,
+  packageImportsResolve,
   resolvePackageTarget,
 } from "./vendor/import-meta-resolve.js";
 
@@ -135,6 +136,83 @@ async function getPackageExports(packageJson, resolvedRoot, diagnostics, depende
       entries.set(subpath, `./${target.href.slice(root.href.length)}`);
     } catch (error) {
       if (error.code !== "ERR_PACKAGE_PATH_NOT_EXPORTED") report(subpath, error);
+    }
+  }
+
+  return entries;
+}
+
+// Find possible # import names from a package's own package.json imports and files matching wildcard targets.
+// Return a Map such as "#internal/a" -> file URL. The walker adds these to the package's import-map scope.
+async function getPackageImports(packageJson, resolvedRoot, diagnostics, dependency) {
+  const root = new URL(resolvedRoot);
+  const manifest = new URL("package.json", root);
+  const candidates = new Set();
+  const entries = new Map();
+  let files;
+
+  const report = (specifier, error) => {
+    diagnostics.set(
+      `${dependency}:${specifier}`,
+      `Unable to map import ${dependency}:${specifier}: ${error.message}`,
+    );
+  };
+
+  for (const [specifier, target] of Object.entries(packageJson.imports)) {
+    if (!specifier.startsWith("#")) continue;
+
+    if (!specifier.includes("*")) {
+      candidates.add(specifier);
+      continue;
+    }
+
+    try {
+      const selected = resolvePackageTarget(
+        manifest,
+        target,
+        "*",
+        specifier,
+        manifest,
+        true,
+        true,
+        false,
+        BROWSER_CONDITIONS,
+      );
+      if (!selected) continue;
+      const relativeTarget = `./${fileURLToPath(selected).slice(fileURLToPath(root).length).replaceAll("\\", "/")}`;
+
+      if (!selected.href.startsWith(root.href) || !relativeTarget.includes("*")) {
+        report(
+          specifier,
+          new Error(
+            "A wildcard import without a local wildcard target cannot be enumerated; supply explicit imports in an HTML import map.",
+          ),
+        );
+        continue;
+      }
+
+      files ??= await listPackageFiles(root);
+      const matcher = patternMatcher(relativeTarget);
+      for (const file of files) {
+        const match = matcher.exec(file);
+        if (match) candidates.add(specifier.replace("*", () => match[1]));
+      }
+    } catch (error) {
+      report(specifier, error);
+    }
+  }
+
+  for (const specifier of [...candidates].sort()) {
+    try {
+      const target = packageImportsResolve(specifier, manifest, BROWSER_CONDITIONS);
+
+      if (target.protocol !== "file:") {
+        throw new Error(`Resolved to \`${target.href}\`, which cannot be loaded in a browser.`);
+      }
+
+      entries.set(specifier, target.href);
+    } catch (error) {
+      if (error.code !== "ERR_PACKAGE_IMPORT_NOT_DEFINED") report(specifier, error);
     }
   }
 
@@ -280,6 +358,7 @@ function insertAfterImportMap(html, scriptContents) {
 
 export {
   getPackageExports,
+  getPackageImports,
   getPackageRoot,
   isNodeModulesPath,
   resolveResourceUrl,

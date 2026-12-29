@@ -1,0 +1,7 @@
+{
+  "name": "test-develop-default-dependency-imports",
+  "type": "module",
+  "dependencies": {
+    "my-internal-imports": "^1.0.0"
+  }
+}

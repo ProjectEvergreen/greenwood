@@ -1381,4 +1381,4 @@ function resolve(specifier, parent) {
   }
 }
 
-export { resolve, packageExportsResolve, resolvePackageTarget };
+export { resolve, packageExportsResolve, packageImportsResolve, resolvePackageTarget };

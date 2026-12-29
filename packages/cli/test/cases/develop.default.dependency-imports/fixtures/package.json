@@ -1,0 +1,13 @@
+{
+  "name": "my-internal-imports",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": "./index.js",
+  "imports": {
+    "#dep": {
+      "node": "./dep-node.js",
+      "default": "./dep-browser.js"
+    },
+    "#util/*": "./lib/util/*.js"
+  }
+}

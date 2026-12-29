@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { isBuiltin } from "node:module";
-import { getPackageRoot, getPackageExports } from "./node-modules-utils.js";
+import { getPackageRoot, getPackageExports, getPackageImports } from "./node-modules-utils.js";
 import { fileUrlToResolvedPrefixPath, IMPORT_MAP_RESOLVED_PREFIX } from "./resource-utils.js";
 import { resolve } from "./vendor/import-meta-resolve.js";
 
@@ -126,6 +126,18 @@ async function walkPackageForExports(dependency, packageJson, resolvedRoot, stat
   }
 }
 
+// Browsers have no package scope for # imports, so map them in a scope for the package's own files.
+async function walkPackageImports(dependency, packageJson, resolvedRoot, state) {
+  const { diagnostics, scopes } = state;
+  const scope = fileUrlToResolvedPrefixPath(new URL(resolvedRoot));
+  const entries = await getPackageImports(packageJson, resolvedRoot, diagnostics, dependency);
+
+  for (const [specifier, target] of entries) {
+    if (!scopes.has(scope)) scopes.set(scope, new Map());
+    scopes.get(scope).set(specifier, fileUrlToResolvedPrefixPath(new URL(target)));
+  }
+}
+
 // we recursively cache / memoize walkedPackages to account for scenarios where Greenwood can (pre)render concurrently
 async function walkPackageDependencies(packageJson, walkedPackages, parent, state) {
   const { diagnostics } = state;
@@ -176,6 +188,10 @@ async function walkPackageDependencies(packageJson, walkedPackages, parent, stat
 
           if (!walkedPackages.has(resolvedRoot)) {
             walkedPackages.add(resolvedRoot);
+
+            if (resolvedPackageJson.imports) {
+              await walkPackageImports(dependency, resolvedPackageJson, resolvedRoot, state);
+            }
 
             await walkPackageDependencies(resolvedPackageJson, walkedPackages, resolved, state);
           }
