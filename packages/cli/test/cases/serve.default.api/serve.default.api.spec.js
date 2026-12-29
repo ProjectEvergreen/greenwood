@@ -19,6 +19,7 @@
  *         commented.js
  *         disabled.js
  *         no-semicolon.js
+ *         same-line.js
  *         semicolon.js
  *         typed.ts
  *       nested/
@@ -280,6 +281,10 @@ describe("Serve Greenwood With: ", function () {
 
       it("should isolate a route without a semicolon after the export", async function () {
         expect(await getCounts("no-semicolon")).to.deep.equal(["1", "1"]);
+      });
+
+      it("should isolate a route with the export after another statement on the same line", async function () {
+        expect(await getCounts("same-line")).to.deep.equal(["1", "1"]);
       });
 
       it("should isolate a TypeScript route with a type annotation on the export", async function () {
