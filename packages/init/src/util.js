@@ -96,27 +96,6 @@ function installDependencies(outputDirUrl, packageManager) {
   const options = packageManager === "deno" ? [] : ["--loglevel", "error"];
   const args = ["install", ...options];
   const spawnOptions = { stdio: "inherit", cwd: outputDirUrl };
-  let npmrcContents = "";
-
-  switch (packageManager) {
-    case "npm":
-      // shouldn't be an issue in later Greenwood releases since we manually bump plugin peer deps manually
-      // due to this issue in Lerna - https://github.com/lerna/lerna/issues/955
-      // so keeping it just to be safe and provide consistent behavior
-      // https://stackoverflow.com/a/66620869/417806
-      npmrcContents = npmrcContents.concat("legacy-peer-deps=true", os.EOL);
-      break;
-    case "pnpm":
-      // enable this since in some cases we need plugin dependencies installed "locally" to the project
-      // https://pnpm.io/settings#shamefullyhoist
-      // https://github.com/ProjectEvergreen/greenwood/tree/master/packages/plugin-renderer-lit#installation
-      npmrcContents = npmrcContents.concat("shamefully-hoist=true", os.EOL);
-      break;
-  }
-
-  if (npmrcContents !== "") {
-    fs.writeFileSync(new URL("./.npmrc", outputDirUrl), npmrcContents);
-  }
 
   // Deno's native Windows install is an executable, while the rest use cmd shims
   // https://docs.deno.com/runtime/getting_started/installation/#manual-download
