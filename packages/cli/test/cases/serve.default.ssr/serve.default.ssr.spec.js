@@ -28,6 +28,9 @@
  *       index.js
  *     index.js
  *     post.js
+ *     request-details.js (isolation = true)
+ *     terminated.js (isolation = true)
+ *     throws.js (isolation = true)
  *     users.js (isolation = true)
  *   layouts/
  *     app.html
@@ -35,12 +38,29 @@
 import { expect } from "chai";
 import glob from "glob-promise";
 import fs from "node:fs";
+import net from "node:net";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { Runner } from "gallinago";
 import { fileURLToPath } from "node:url";
 import { startServer, stopServer } from "../../../../../test/server.js";
+
+async function expectWorkerSocketClosed(port, id) {
+  const socket = net.createConnection({ host: "127.0.0.1", port });
+
+  try {
+    const result = await new Promise((resolve, reject) => {
+      socket.once("connect", () => resolve("connected"));
+      socket.once("error", (error) => resolve(error.code));
+      socket.setTimeout(5000, () => reject(new Error("Socket connection timed out")));
+    });
+
+    expect(result, `Worker socket for ${id} should be closed`).to.equal("ECONNREFUSED");
+  } finally {
+    socket.destroy();
+  }
+}
 
 describe("Serve Greenwood With: ", function () {
   const LABEL = "A Server Rendered Application (SSR)";
@@ -489,6 +509,85 @@ describe("Serve Greenwood With: ", function () {
         );
 
         expect(contents).to.contain("node:assert/strict");
+      });
+    });
+
+    describe("An isolated SSR page with getBody", function () {
+      it("should preserve the Request instance, URL, headers, cookies, method, and body", async function () {
+        for (const [method, contentType, body] of [
+          ["GET", "text/plain", undefined],
+          ["GET", "application/json", undefined],
+          ["POST", "application/json", '{"message":"hello"}'],
+          ["POST", "application/x-www-form-urlencoded", "message=hello"],
+          ["PUT", "text/plain", "hello"],
+        ]) {
+          const url = `${hostname}/request-details/?query=value`;
+          const response = await fetch(url, {
+            method,
+            headers: {
+              "content-type": contentType,
+              cookie: "session=example",
+              "x-test-header": "preserved",
+            },
+            body,
+          });
+          const { document } = new JSDOM(await response.text()).window;
+
+          expect(response.status).to.equal(200);
+          expect(JSON.parse(document.querySelector("pre").textContent)).to.deep.equal({
+            isRequest: true,
+            method,
+            url,
+            cookie: "session=example",
+            header: "preserved",
+            body: body ?? "",
+          });
+        }
+      });
+    });
+
+    describe("Successful isolated SSR responses", function () {
+      it("should release worker-owned sockets after each response", async function () {
+        for (const id of ["first", "second", "third"]) {
+          const response = await fetch(`${hostname}/terminated/`);
+          const { document } = new JSDOM(await response.text()).window;
+          const port = Number(document.querySelector("output")?.textContent);
+
+          expect(response.status).to.equal(200);
+          expect(port).to.be.within(1, 65535);
+
+          // The page leaves its listener open; worker termination must close it before responding.
+          await expectWorkerSocketClosed(port, id);
+        }
+      });
+    });
+
+    describe("An isolated SSR page that throws during rendering", function () {
+      it("should return a 500, release its socket, and continue serving other pages", async function () {
+        const response = await fetch(`${hostname}/throws/`, {
+          signal: AbortSignal.timeout(10000),
+        });
+
+        expect(response.status).to.equal(500);
+        await response.text();
+
+        // The failed response cannot include the port, so the page records it before throwing.
+        const port = Number(
+          await fs.promises.readFile(new URL(".greenwood/throwing-port.txt", outputUrl), "utf8"),
+        );
+
+        expect(port).to.be.within(1, 65535);
+        await expectWorkerSocketClosed(port, "render-error");
+
+        const nextResponse = await fetch(`${hostname}/request-details/?after-error`, {
+          signal: AbortSignal.timeout(10000),
+        });
+        const { document } = new JSDOM(await nextResponse.text()).window;
+
+        expect(nextResponse.status).to.equal(200);
+        expect(JSON.parse(document.querySelector("pre").textContent).url).to.equal(
+          nextResponse.url,
+        );
       });
     });
 
