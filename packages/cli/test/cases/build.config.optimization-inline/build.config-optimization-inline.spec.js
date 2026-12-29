@@ -27,6 +27,7 @@
  *     theme.css
  */
 import { expect } from "chai";
+import fs from "node:fs/promises";
 import glob from "glob-promise";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -138,6 +139,44 @@ describe("Build Greenwood With: ", function () {
           "<head>costs $& $$ $1 $` and <output for='content'></output></head>",
         );
         expect(script).to.match(/^globalThis\.__HTML_PAYLOAD__=/);
+      });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/714
+      describe("Source maps for inlined scripts on a nested page", function () {
+        let nested;
+
+        before(async function () {
+          nested = await JSDOM.fromFile(
+            fileURLToPath(new URL("blog/index.html", this.context.publicDir)),
+          );
+        });
+
+        async function getSourcesContent(publicDir, code) {
+          const script = Array.from(nested.window.document.querySelectorAll("head script")).find(
+            (tag) => tag.textContent.includes(code),
+          );
+          const url = script.textContent.match(/\/\/# sourceMappingURL=(\S+)\s*$/)[1];
+          const { pathname } = new URL(url, "http://localhost/blog/");
+          const map = JSON.parse(await fs.readFile(new URL(`.${pathname}`, publicDir), "utf-8"));
+
+          return map.sourcesContent.join("");
+        }
+
+        it("should not contain any <script> tags with a src", function () {
+          expect(nested.window.document.querySelectorAll("head script[src]").length).to.equal(0);
+        });
+
+        it("should have a valid source map for the inlined external script", async function () {
+          const sources = await getSourcesContent(this.context.publicDir, "app-header");
+
+          expect(sources).to.contain("class HeaderComponent");
+        });
+
+        it("should have a valid source map for the original inline script", async function () {
+          const sources = await getSourcesContent(this.context.publicDir, "nested page");
+
+          expect(sources).to.contain('console.log("nested page")');
+        });
       });
 
       describe("<link> tags as <style> tags and file output", function () {
