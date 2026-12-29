@@ -1,6 +1,5 @@
+@import url('./tokens.css');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-@import url('./tokens.css');
-@import url('https://fonts.googleapis.com/css?family=Raleway&display=swap');

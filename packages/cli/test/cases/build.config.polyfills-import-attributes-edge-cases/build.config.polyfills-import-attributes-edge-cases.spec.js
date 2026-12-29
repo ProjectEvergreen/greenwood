@@ -90,7 +90,7 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should inline the CSS for an import whose binding name contains 'with' exactly once", function (done) {
-        expect(contents.split('replaceSync("a{color:blue}")').length - 1).to.equal(1);
+        expect(contents.split('replaceSync("a{color:#00f}")').length - 1).to.equal(1);
 
         done();
       });

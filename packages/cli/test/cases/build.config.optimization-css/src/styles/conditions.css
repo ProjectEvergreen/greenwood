@@ -1,0 +1,10 @@
+@import "//example.com/theme.css" screen;
+@import "../print/print.css" layer(theme) print;
+
+h1 {
+  color: red;
+}
+
+.icon {
+  --icon: url("./icon.svg");
+}

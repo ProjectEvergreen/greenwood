@@ -110,7 +110,7 @@ class ImportTextResource {
 
   async intercept(url, request, response) {
     const body = await response.text();
-    const contents = `const text = \`${body.replace(/\r?\n|\r/g, " ").replace(/\\/g, "\\\\")}\`;\nexport default text;`;
+    const contents = `const text = \`${body.replace(/\r?\n|\r/g, " ").replace(/\\|`|\$\{/g, "\\$&")}\`;\nexport default text;`;
 
     return new Response(contents, {
       headers: new Headers({

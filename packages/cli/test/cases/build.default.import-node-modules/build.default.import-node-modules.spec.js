@@ -180,11 +180,10 @@ describe("Build Greenwood With: ", function () {
         const contents = fs.readFileSync(themeFile[0], "utf-8");
 
         expect(themeFile).to.have.lengthOf(1);
-        expect(
-          contents.indexOf(
-            ":root,:host{--spectrum-global-animation-linear:cubic-bezier(0, 0, 1, 1);",
-          ),
-        ).to.equal(0);
+        // Lightning CSS preserves vendor license comments at the start of the bundle.
+        expect(contents).to.contain(
+          ":root,:host{--spectrum-global-animation-linear:cubic-bezier(0, 0, 1, 1);",
+        );
       });
     });
 
@@ -203,7 +202,7 @@ describe("Build Greenwood With: ", function () {
         );
         const contents = fs.readFileSync(themeFile[0], "utf-8");
         const contentsRegex = new RegExp(
-          `@font-face\\s*\\{font-family:'FontAwesome';src:url\\('/node-modules/font-awesome/fonts/fontawesome-webfont\\.${HASH_REGEX}\\.eot\\?v=4\\.7\\.0'\\);`,
+          `@font-face\\s*\\{font-family:FontAwesome;src:url\\(/node-modules/font-awesome/fonts/fontawesome-webfont\\.${HASH_REGEX}\\.eot\\?v=4\\.7\\.0\\);`,
         );
         expect(contents).to.match(contentsRegex);
       });

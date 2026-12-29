@@ -124,8 +124,8 @@ describe("Develop Greenwood With: ", function () {
       });
 
       it("should return the contents as an exported Constructable StyleSheet ES module", function (done) {
-        expect(text).to.equal(
-          "const sheet = new CSSStyleSheet();sheet.replaceSync(`:host h2{font-size:3em}`);export default sheet;",
+        expect(text.replace(/\s+/g, " ")).to.equal(
+          "const sheet = new CSSStyleSheet();sheet.replaceSync(`:host h2 { font-size: 3em; } `);export default sheet;",
         );
 
         done();

@@ -205,7 +205,7 @@ describe("Build Greenwood With: ", function () {
           const headStyleTags = Array.from(dom.window.document.querySelectorAll("head style"));
 
           expect(headStyleTags.length).to.be.equal(1);
-          expect(headStyleTags[0].textContent.indexOf("code[class*='language-']")).to.equal(0);
+          expect(headStyleTags[0].textContent.indexOf("code[class*=language-]")).to.equal(0);
         });
 
         it("should have the expected contents of the <style> tag in the <body>", async function () {
@@ -213,7 +213,7 @@ describe("Build Greenwood With: ", function () {
 
           expect(styleTags.length).to.equal(1);
           expect(styleTags[0].textContent.replace(/\n/g, "")).to.equal(
-            "*{color:red;font-size:blue;}",
+            "*{color:red;font-size:blue}",
           );
         });
       });
@@ -241,7 +241,7 @@ describe("Build Greenwood With: ", function () {
             const styleTag = Array.from(dom.window.document.querySelectorAll("head style"));
 
             expect(styleTag[0].textContent.replace(/\s+/g, "")).to.match(
-              new RegExp(`src:url\\('/${fontPath}/Geist-Regular\\.${HASH_REGEX}\\.woff2'\\)`),
+              new RegExp(`src:url\\(/${fontPath}/Geist-Regular\\.${HASH_REGEX}\\.woff2\\)`),
             );
           });
         });
@@ -263,7 +263,7 @@ describe("Build Greenwood With: ", function () {
 
             expect(contents.replace(/\s+/g, "")).to.match(
               new RegExp(
-                `body\\{background-color:green;background-image:url\\('/images/webcomponents\\.${HASH_REGEX}\\.jpg'\\);\\}`,
+                `body\\{background-color:green;background-image:url\\(/images/webcomponents\\.${HASH_REGEX}\\.jpg\\)\\}`,
               ),
             );
           });
@@ -280,17 +280,11 @@ describe("Build Greenwood With: ", function () {
             const style = dom.window.document.querySelector("head style");
 
             expect(images).to.have.lengthOf(1);
-            expect(style.textContent).to.contain(
-              `a[href$='.pdf']{background-image:url('/images/${path.basename(images[0])}')}`,
+            expect(path.basename(images[0])).to.match(
+              new RegExp(String.raw`^link\.${HASH_REGEX}\.png$`),
             );
-          });
-
-          it("should have the expected background-image url file bundle path in the referenced <style> tag in index.html", async function () {
-            const styleTag = Array.from(dom.window.document.querySelectorAll("head style"));
-            expect(styleTag[0].textContent).to.match(
-              new RegExp(
-                `html\\{background-image:url\\('/images/link\\.${HASH_REGEX}\\.png'\\)\\}`,
-              ),
+            expect(style.textContent).to.contain(
+              String.raw`html,a[href$=\.pdf]{background-image:url(/images/${path.basename(images[0])})}`,
             );
           });
         });

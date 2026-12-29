@@ -1,9 +1,9 @@
 .header-[placeholder]-container {
-  display: flex;
-  justify-content: space-between;
   padding: 0 var(--size-4) var(--size-2);
-  margin: 0;
   border-bottom: 2px dotted var(--color-gray);
+  justify-content: space-between;
+  margin: 0;
+  display: flex;
 }
 
 .header-[placeholder]-navBarMenu {
@@ -12,29 +12,28 @@
 
 .header-[placeholder]-navBarMenuItem {
   & a {
-    text-decoration: none;
     color: var(--color-black);
+    text-decoration: none;
   }
 }
 
-.header-[placeholder]-navBarMenu,
-.header-[placeholder]-navBarMenuItem {
+.header-[placeholder]-navBarMenu, .header-[placeholder]-navBarMenuItem {
   color: red;
 }
 
-@media screen and (min-width: 480px) {
+@media screen and (width >= 480px) {
   .header-[placeholder]-container {
     padding: 0 var(--size-10) var(--size-2);
   }
 }
 
-@media screen and (min-width: 768px) {
+@media screen and (width >= 768px) {
   .header-[placeholder]-navBarMenu {
     display: none;
   }
 
   .header-[placeholder]-navBarMenuItem {
-    display: flex;
     cursor: pointer;
+    display: flex;
   }
 }

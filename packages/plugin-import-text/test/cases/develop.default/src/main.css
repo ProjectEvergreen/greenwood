@@ -10,3 +10,7 @@
 .fa-chevron-right:before {
   content: "\f054";
 }
+
+.literal::before {
+  content: "\60 \24 {literal}";
+}

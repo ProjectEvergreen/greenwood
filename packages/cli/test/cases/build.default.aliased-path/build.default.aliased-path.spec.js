@@ -119,7 +119,7 @@ describe("Build Greenwood With: ", function () {
     // The linked script and the sidebar import different files with the same names.
     for (const [entry, css, message] of [
       ["entry", "article{color:red}", "Hello from the aliased directory"],
-      ["sidebar", "aside{color:blue}", "Hello from the sidebar"],
+      ["sidebar", "aside{color:#00f}", "Hello from the sidebar"],
     ]) {
       it(`should keep the correct theme.css and data.json imports for ${entry}.js`, async function () {
         const { styles, data } = await readImportedAssets(publicDir, entry);

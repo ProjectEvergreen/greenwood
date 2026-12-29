@@ -86,7 +86,8 @@ describe("Build Greenwood With: ", function () {
           "utf-8",
         );
 
-        expect(stylesContents).to.contain(`/fonts/${fonts[0]}`);
+        expect(stylesContents).to.contain(`/fonts/${fonts[0]}?v=1.0`);
+        expect(stylesContents).to.contain(`/fonts/${fonts[0]}?#iefix&v=1.0`);
       });
 
       it("should copy the referenced font file once with its original contents", async function () {

@@ -1,0 +1,8 @@
+h1 {
+  color: black;
+}
+
+.icon {
+  --icon: url("./icon.svg?v=2#custom");
+  mask: url(#clip);
+}
