@@ -121,7 +121,7 @@ describe("Build Greenwood With: ", function () {
     });
   });
 
-  after(function () {
-    runner.teardown(getOutputTeardownFiles(outputUrl));
+  after(async function () {
+    await runner.teardown(getOutputTeardownFiles(outputUrl));
   });
 });
