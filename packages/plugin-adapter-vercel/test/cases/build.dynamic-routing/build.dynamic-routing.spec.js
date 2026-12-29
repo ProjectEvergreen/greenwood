@@ -27,10 +27,11 @@
  */
 import { expect } from "chai";
 import fs from "node:fs/promises";
+import path from "node:path";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Vercel Adapter with Dynamic Routing";
@@ -88,28 +89,28 @@ describe("Build Greenwood With: ", function () {
         });
       });
 
-      it("should output the expected package.json for each serverless function", function () {
-        functionFolders.forEach(async (folder) => {
+      it("should output the expected package.json for each serverless function", async function () {
+        for (const folder of functionFolders) {
           const packageJson = await fs.readFile(
-            new URL("./package.json", pathToFileURL(`${folder}/`)),
+            path.resolve(fileURLToPath(vercelFunctionsOutputUrl), folder, "package.json"),
             "utf-8",
           );
 
           expect(packageJson).to.be.equal('{"type":"module"}');
-        });
+        }
       });
 
-      it("should output the expected .vc-config.json for each serverless function", function () {
-        functionFolders.forEach(async (folder) => {
-          const packageJson = await fs.readFile(
-            new URL("./vc-config.json", pathToFileURL(`${folder}/`)),
+      it("should output the expected .vc-config.json for each serverless function", async function () {
+        for (const folder of functionFolders) {
+          const vcConfig = await fs.readFile(
+            path.resolve(fileURLToPath(vercelFunctionsOutputUrl), folder, ".vc-config.json"),
             "utf-8",
           );
 
-          expect(packageJson).to.be.equal(
-            '{"runtime":"nodejs20.x","handler":"index.js","launcherType":"Nodejs","shouldAddHelpers":true}',
+          expect(vcConfig).to.be.equal(
+            '{"runtime":"nodejs24.x","handler":"index.js","launcherType":"Nodejs","shouldAddHelpers":true}',
           );
-        });
+        }
       });
     });
 

@@ -62,6 +62,13 @@ export default {
           const cleanup = getCleanupCall(statement);
 
           if (cleanup) {
+            if (!cleanup.awaited) {
+              context.report({
+                node: cleanup.node,
+                messageId: cleanup.method === "stopCommand" ? "awaitStop" : "awaitTeardown",
+              });
+            }
+
             const calls = callsByRunner.get(cleanup.runner) ?? {};
             calls[cleanup.method] = { ...cleanup, index };
             callsByRunner.set(cleanup.runner, calls);
@@ -69,20 +76,7 @@ export default {
         }
 
         for (const { stopCommand, teardown } of callsByRunner.values()) {
-          // Build-only tests can use teardown() without a running server.
-          if (!stopCommand || !teardown) {
-            continue;
-          }
-
-          if (!stopCommand.awaited) {
-            context.report({ node: stopCommand.node, messageId: "awaitStop" });
-          }
-
-          if (!teardown.awaited) {
-            context.report({ node: teardown.node, messageId: "awaitTeardown" });
-          }
-
-          if (stopCommand.index > teardown.index) {
+          if (stopCommand && teardown && stopCommand.index > teardown.index) {
             context.report({ node: teardown.node, messageId: "stopFirst" });
           }
         }
