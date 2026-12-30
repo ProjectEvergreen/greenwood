@@ -32,7 +32,6 @@ import { JSDOM } from "jsdom";
 import { checkResourceExists } from "../../../../cli/src/lib/resource-utils.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { pathToFileURL } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Vercel Adapter plugin output and custom base path";
@@ -78,7 +77,7 @@ describe("Build Greenwood With: ", function () {
       it("should output the expected package.json for each serverless function", async function () {
         for (const folder of functionFolders) {
           const packageJson = await fs.readFile(
-            new URL("./package.json", pathToFileURL(`${folder}/`)),
+            new URL(`${folder}/package.json`, vercelFunctionsOutputUrl),
             "utf-8",
           );
 
@@ -89,7 +88,7 @@ describe("Build Greenwood With: ", function () {
       it("should output the expected .vc-config.json for each serverless function", async function () {
         for (const folder of functionFolders) {
           const vcConfig = await fs.readFile(
-            new URL("./.vc-config.json", pathToFileURL(`${folder}/`)),
+            new URL(`${folder}/.vc-config.json`, vercelFunctionsOutputUrl),
             "utf-8",
           );
 

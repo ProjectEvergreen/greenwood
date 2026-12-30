@@ -64,10 +64,7 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have the expected import attribute for importing hero.css as a Constructable Stylesheet in the hero.js bundle", function () {
-        const scriptContents = fs.readFileSync(
-          new URL(scripts[0], this.context.publicDir),
-          "utf-8",
-        );
+        const scriptContents = fs.readFileSync(new URL(scripts[0], outputUrl), "utf-8");
 
         expect(scripts.length).to.equal(1);
         expect(scriptContents).to.include(`/${path.basename(styles[0])}`);
@@ -77,7 +74,7 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have the expected CSS output bundle for hero.css", function () {
-        const styleContents = fs.readFileSync(new URL(styles[0], this.context.publicDir), "utf-8");
+        const styleContents = fs.readFileSync(new URL(styles[0], outputUrl), "utf-8");
 
         expect(styles.length).to.equal(1);
         expect(styleContents).to.contain(":host{text-align:center;margin-bottom:40px;}");

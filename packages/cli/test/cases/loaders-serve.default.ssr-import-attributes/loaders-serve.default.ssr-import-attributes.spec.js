@@ -93,10 +93,7 @@ describe("Serve Greenwood With: ", function () {
       });
 
       it("should have the expected output from importing hero.css as a Constructable Stylesheet", function () {
-        const scriptContents = fs.readFileSync(
-          new URL(scripts[0], this.context.publicDir),
-          "utf-8",
-        );
+        const scriptContents = fs.readFileSync(new URL(scripts[0], outputUrl), "utf-8");
 
         expect(scriptContents).to.contain(
           "const sheet = new CSSStyleSheet();sheet.replaceSync(`:host{color:red}`);",
@@ -104,10 +101,7 @@ describe("Serve Greenwood With: ", function () {
       });
 
       it("should have the expected output from importing hero.json", function () {
-        const scriptContents = fs.readFileSync(
-          new URL(scripts[0], this.context.publicDir),
-          "utf-8",
-        );
+        const scriptContents = fs.readFileSync(new URL(scripts[0], outputUrl), "utf-8");
 
         expect(scriptContents).to.contain('var data = {"image":{"url":"/path/to/image.webp"}};');
       });
@@ -152,10 +146,7 @@ describe("Serve Greenwood With: ", function () {
       });
 
       it("should have the expected output from importing hero.css as a Constructable Stylesheet", function () {
-        const scriptContents = fs.readFileSync(
-          new URL(scripts[0], this.context.publicDir),
-          "utf-8",
-        );
+        const scriptContents = fs.readFileSync(new URL(scripts[0], outputUrl), "utf-8");
 
         expect(scriptContents).to.contain(
           "const sheet = new CSSStyleSheet();sheet.replaceSync(`:host{color:red}`);",
@@ -163,10 +154,7 @@ describe("Serve Greenwood With: ", function () {
       });
 
       it("should have the expected output from importing hero.json", function () {
-        const scriptContents = fs.readFileSync(
-          new URL(scripts[0], this.context.publicDir),
-          "utf-8",
-        );
+        const scriptContents = fs.readFileSync(new URL(scripts[0], outputUrl), "utf-8");
 
         expect(scriptContents).to.contain('var data = {"image":{"url":"/path/to/image.webp"}};');
       });

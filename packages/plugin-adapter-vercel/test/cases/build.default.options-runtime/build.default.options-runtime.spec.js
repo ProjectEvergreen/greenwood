@@ -29,7 +29,6 @@ import { expect } from "chai";
 import fs from "node:fs";
 import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import path from "node:path";
 import { checkResourceExists } from "@greenwood/cli/src/lib/resource-utils.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
@@ -80,7 +79,10 @@ describe("Build Greenwood With: ", function () {
 
       it("should output the expected package.json for each serverless function", async function () {
         for (const folder of functionFolders) {
-          const packageJson = await fs.readFile(path.join(folder, "package.json"), "utf-8");
+          const packageJson = await fs.promises.readFile(
+            new URL(`${folder}/package.json`, vercelFunctionsOutputUrl),
+            "utf-8",
+          );
 
           expect(packageJson).to.be.equal('{"type":"module"}');
         }
@@ -88,7 +90,10 @@ describe("Build Greenwood With: ", function () {
 
       it("should output the expected .vc-config.json for each serverless function with runtime option honored", async function () {
         for (const folder of functionFolders) {
-          const vcConfig = await fs.readFile(path.join(folder, ".vc-config.json"), "utf-8");
+          const vcConfig = await fs.promises.readFile(
+            new URL(`${folder}/.vc-config.json`, vercelFunctionsOutputUrl),
+            "utf-8",
+          );
 
           expect(vcConfig).to.be.equal(
             '{"runtime":"nodejs22.x","handler":"index.js","launcherType":"Nodejs","shouldAddHelpers":true}',

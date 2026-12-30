@@ -79,7 +79,7 @@ describe("Build Greenwood With: ", function () {
       it("should output the expected package.json for each serverless function", async function () {
         for (const folder of [...functionFolders, ...routeFolders]) {
           const packageJson = await fs.readFile(
-            new URL("./package.json", `file://${folder}/`),
+            new URL(`${folder}/package.json`, awsOutputFolder),
             "utf-8",
           );
 
