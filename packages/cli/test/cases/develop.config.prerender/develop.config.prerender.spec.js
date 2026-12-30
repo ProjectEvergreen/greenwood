@@ -149,6 +149,18 @@ describe("Develop Greenwood With: ", function () {
         expect(template.content.querySelector("button").textContent).to.equal("Count: 0");
       });
 
+      // https://github.com/ProjectEvergreen/greenwood/issues/534
+      it("should process inline styles from the page but not from prerendered components", function () {
+        const template = dom.window.document.querySelector("app-counter template");
+
+        expect(dom.window.document.querySelector("head > style").textContent).to.equal(
+          "h1{color:red}",
+        );
+        expect(template.content.querySelector("style").textContent).to.equal(
+          "button { color: red; }",
+        );
+      });
+
       it("should retain live reload, import-map shims, framework state, and structured data", function () {
         expect(
           dom.window.document.querySelectorAll('script[src*="/livereload.js"]'),

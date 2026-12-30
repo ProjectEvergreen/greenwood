@@ -69,7 +69,7 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
           optimizedCss += `@import url('${value}');`;
         }
       } else if (type === "Url" && this.atrule?.name !== "import") {
-        if (!isLocalLink(value) || value.startsWith("data:")) {
+        if (!isLocalLink(value) || value.startsWith("data:") || value.startsWith("#")) {
           optimizedCss += `url('${value}')`;
           return;
         }

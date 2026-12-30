@@ -6,6 +6,12 @@ import {
   isPackageResourcePath,
 } from "./node-modules-utils.js";
 import { getMatchingPageByRoute } from "../lib/graph-utils.js";
+import {
+  RENDERED_START_MARKER,
+  RENDERED_END_MARKER,
+  parseHtml,
+  setHtmlText,
+} from "./html-utils.js";
 import { parse } from "node-html-parser";
 import { asyncMap } from "./async-utils.js";
 
@@ -91,7 +97,11 @@ async function modelResource(
     const scratchFileName = hashString(contents);
 
     sourcePathURL = new URL(`./${scratchFileName}.${extension}`, scratchDir);
-    await fs.writeFile(sourcePathURL, contents);
+
+    // scratch names are content-hashed, so an existing file is already correct
+    if (!(await checkResourceExists(sourcePathURL))) {
+      await fs.writeFile(sourcePathURL, contents);
+    }
   }
 
   return {
@@ -309,6 +319,87 @@ async function trackResourcesForRoute(html, compilation, route) {
   return resources;
 }
 
+// Run the contents of an inline <style> or <script> through the same plugin hooks as a linked file.
+async function interceptInlineResource(type, contents, context, plugins) {
+  const contentType = type === "style" ? "text/css" : "text/javascript";
+  const { sourcePathURL: url } = await modelResource(context, type, undefined, contents);
+  const headers = new Headers({ "Content-Type": contentType, Accept: contentType });
+  const request = new Request(url, { headers });
+  let response = new Response(contents, { headers });
+
+  for (const [condition, hook] of [
+    ["shouldServe", "serve"],
+    ["shouldPreIntercept", "preIntercept"],
+    ["shouldIntercept", "intercept"],
+  ]) {
+    for (const plugin of plugins) {
+      if (plugin[condition] && (await plugin[condition](url, request, response.clone()))) {
+        const merged = mergeResponse(
+          response.clone(),
+          await plugin[hook](url, request, response.clone()),
+        );
+
+        // some plugins turn CSS into a JavaScript module, which can't go in a <style> tag
+        if (type === "script" || merged.headers.get("Content-Type")?.includes(contentType)) {
+          response = merged;
+        }
+      }
+    }
+  }
+
+  return await response.text();
+}
+
+// Apply resource plugins to the inline <style> and <script> tags of a page in development.
+// Like builds, this runs before prerendering and leaves the content rendered for each request alone.
+async function interceptInlineResources(html, page, compilation, plugins) {
+  const renderedMatch = html.match(
+    new RegExp(`${RENDERED_START_MARKER}(.*?)${RENDERED_END_MARKER}`, "s"),
+  );
+  const placeholder = `${RENDERED_START_MARKER}${RENDERED_END_MARKER}`;
+  const template = renderedMatch ? html.replace(renderedMatch[0], () => placeholder) : html;
+  const root = parseHtml(template);
+  let hasChanges = false;
+
+  for (const tag of root.querySelectorAll("style, script")) {
+    const type = tag.localName;
+    const contents = tag.rawText;
+    const isSupported =
+      type === "style" ||
+      (!tag.getAttribute("src") &&
+        tag.getAttribute("data-gwd-opt") !== "none" &&
+        isPrerenderScript(tag));
+
+    if (!contents || !isSupported) {
+      continue;
+    }
+
+    try {
+      const intercepted = await interceptInlineResource(
+        type,
+        contents,
+        compilation.context,
+        plugins,
+      );
+
+      if (intercepted !== contents) {
+        // keep a closing tag inside of a string from ending the element early
+        setHtmlText(tag, intercepted.replace(new RegExp(`</(?=${type})`, "gi"), "<\\/"));
+        hasChanges = true;
+      }
+    } catch (error) {
+      console.error(
+        `Unable to process inline <${type}> for ${page.route}, serving it as is.`,
+        error,
+      );
+    }
+  }
+
+  const intercepted = hasChanges ? root.toString() : template;
+
+  return renderedMatch ? intercepted.replace(placeholder, () => renderedMatch[1]) : intercepted;
+}
+
 function isLocalLink(url = "") {
   return url !== "" && !url.startsWith("http") && !url.startsWith("//");
 }
@@ -430,6 +521,7 @@ export {
   responseAsObject,
   resolveForRelativeUrl,
   getScriptResources,
+  interceptInlineResources,
   isPrerenderScript,
   trackResourcesForRoute,
   transformKoaRequestIntoStandardRequest,

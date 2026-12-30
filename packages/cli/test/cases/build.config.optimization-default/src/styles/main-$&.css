@@ -146,6 +146,10 @@ h1 {
   background-image: url("data:image/svg+xml;...");
 }
 
+.has-gradient {
+  fill: url("#gradient");
+}
+
 :where(html) {
   --size-000: -.5rem;
 }

@@ -66,6 +66,8 @@ h1{background-image:url('/foo/bar.642520792.baz')}
 
 .has-success{background-image:url('data:image/svg+xml;...')}
 
+.has-gradient{fill:url('#gradient')}
+
 :where(html){--size-000:-.5rem}
 
 :dir(rtl){background-color:red}

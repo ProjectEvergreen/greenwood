@@ -1,10 +1,16 @@
 import fs from "node:fs/promises";
 import { valid } from "node-html-parser";
-import { parseHtml, createHtmlElement, insertHtml } from "./html-utils.js";
+import {
+  RENDERED_START_MARKER,
+  RENDERED_END_MARKER,
+  parseHtml,
+  createHtmlElement,
+  insertHtml,
+} from "./html-utils.js";
 import { checkResourceExists } from "./resource-utils.js";
 import { Worker } from "node:worker_threads";
 import { asyncFilter } from "./async-utils.js";
-import { shouldPrerender } from "./graph-utils.js";
+import { isStaticPage, shouldPrerender } from "./graph-utils.js";
 import { SSR_START_MARKER, SSR_END_MARKER } from "../lifecycles/prerender.js";
 
 async function getCustomPageLayoutsFromPlugins(compilation, layoutName) {
@@ -255,15 +261,24 @@ async function mergeContentIntoLayout(
       parentBodyNode?.querySelector(`output[for="${outletType}"]`) ??
       (outletType === "content" ? parentRoot?.querySelector('output[for="content"]') : null);
 
+    let content = childBody ?? (childRoot.querySelector("html") ? "" : childContents);
+
+    // builds process the layouts of these pages without their content, see interceptInlineResources
+    if (
+      process.env.__GWD_COMMAND__ === "develop" &&
+      outletType === "content" &&
+      !isStaticPage(matchingRoute, compilation.config)
+    ) {
+      content = `${RENDERED_START_MARKER}${content}${RENDERED_END_MARKER}`;
+    }
+
     // A layout without an outlet keeps its own body (context-only pages depend on this).
     let finalBody;
     if (outlet) {
-      outlet.replaceWith(...parseHtml(childBody ?? childContents).childNodes);
+      outlet.replaceWith(...parseHtml(content).childNodes);
       finalBody = parentBodyNode ? parentBodyNode.innerHTML : parentRoot.toString();
     } else {
-      finalBody =
-        parentBody ||
-        (childRoot.querySelector("html") ? childBody || "" : (childBody ?? childContents));
+      finalBody = parentBody || content;
     }
 
     // Only pages that prerender need these temporary markers to protect already-rendered SSR content.
