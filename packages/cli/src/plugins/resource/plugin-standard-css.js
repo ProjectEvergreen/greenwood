@@ -16,6 +16,58 @@ import { resolve } from "../../lib/vendor/import-meta-resolve.js";
 import { isLocalLink, fileUrlToResolvedPrefixPath } from "../../lib/resource-utils.js";
 import { derivePackageRoot } from "../../lib/walker-package-ranger.js";
 
+// remote imports as printed by bundleCss
+const REMOTE_IMPORT_REGEX = /@import url\('([^']*)'\)([^;]*);/g;
+// only @charset, @layer statements and other imports can come before an @import
+const IMPORT_PREAMBLE_REGEX = /^(?:@(?:charset|layer|import) (?:'[^']*'|[^'{;])*;)*/;
+
+function hoistRemoteImports(css) {
+  const [preamble] = css.match(IMPORT_PREAMBLE_REGEX);
+  let imports = "";
+  const rules = css.slice(preamble.length).replace(REMOTE_IMPORT_REGEX, (rule) => {
+    imports += rule;
+    return "";
+  });
+
+  return `${preamble}${imports}${rules}`;
+}
+
+function generateImportConditions(conditions) {
+  return conditions.map((condition) => ` ${generate(condition)}`).join("");
+}
+
+function wrapImportConditions(css, conditions) {
+  if (conditions.length === 0) {
+    return css;
+  }
+
+  let imports = "";
+  const rules = css.replace(REMOTE_IMPORT_REGEX, (rule, url, ownConditions) => {
+    // an @import only takes one set of conditions, so a rule that already has its own is nested
+    const href = ownConditions
+      ? `data:text/css,${encodeURIComponent(rule).replaceAll("'", "%27")}`
+      : url;
+
+    imports += `@import url('${href}')${generateImportConditions(conditions)};`;
+    return "";
+  });
+  const wrappedRules = conditions.reduceRight((wrapped, condition) => {
+    const prelude = generate(condition);
+
+    if (condition.type === "MediaQueryList") {
+      return `@media ${prelude}{${wrapped}}`;
+    } else if (condition.name?.toLowerCase() === "supports") {
+      return `@supports ${prelude.slice("supports".length)}{${wrapped}}`;
+    } else if (condition.type === "Function") {
+      return `@layer ${prelude.slice("layer(".length, -1)}{${wrapped}}`;
+    } else {
+      return `@layer{${wrapped}}`;
+    }
+  }, rules);
+
+  return `${imports}${wrappedRules}`;
+}
+
 function bundleCss(body, sourceUrl, compilation, workingUrl) {
   const { projectDirectory, outputDir, userWorkspace, scratchDir } = compilation.context;
   const ast = parse(body, {
@@ -29,12 +81,9 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
     enter: function (node, item) {
       const { type, name, value, children } = node;
 
-      if (
-        (type === "String" || type === "Url") &&
-        this.atrulePrelude &&
-        this.atrule.name === "import"
-      ) {
-        const { value } = node;
+      if (type === "AtrulePrelude" && this.atrule.name === "import") {
+        const [source, ...conditions] = children.toArray();
+        const { value } = source;
         const segments = value.split("/") ?? "";
         const isBareSpecifier =
           segments[0].startsWith("@") ||
@@ -50,7 +99,10 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
 
             const importContents = fs.readFileSync(resolvedUrl, "utf-8");
 
-            optimizedCss += bundleCss(importContents, sourceUrl, compilation, resolvedUrl);
+            optimizedCss += wrapImportConditions(
+              bundleCss(importContents, sourceUrl, compilation, resolvedUrl),
+              conditions,
+            );
           } else if (isBareSpecifier) {
             const parent = workingUrl ?? sourceUrl;
             const relativeUrl = new URL(`./${value}`, parent);
@@ -61,13 +113,18 @@ function bundleCss(body, sourceUrl, compilation, workingUrl) {
                 : new URL(resolve(value, parent));
             const importContents = fs.readFileSync(resolvedUrl, "utf-8");
 
-            optimizedCss += bundleCss(importContents, sourceUrl, compilation, resolvedUrl);
+            optimizedCss += wrapImportConditions(
+              bundleCss(importContents, sourceUrl, compilation, resolvedUrl),
+              conditions,
+            );
           } else {
             console.warn(`Unable to resolve ${value} from file => ${sourceUrl}`);
           }
         } else {
-          optimizedCss += `@import url('${value}');`;
+          optimizedCss += `@import url('${value}')${generateImportConditions(conditions)};`;
         }
+
+        return walk.skip;
       } else if (type === "Url" && this.atrule?.name !== "import") {
         if (!isLocalLink(value) || value.startsWith("data:")) {
           optimizedCss += `url('${value}')`;
@@ -401,7 +458,7 @@ class StandardCssResource {
   async intercept(url, request, response) {
     let body =
       this.compilation.config.optimization !== "none"
-        ? bundleCss(await response.text(), url, this.compilation)
+        ? hoistRemoteImports(bundleCss(await response.text(), url, this.compilation))
         : await response.text();
     let headers = new Headers();
 
