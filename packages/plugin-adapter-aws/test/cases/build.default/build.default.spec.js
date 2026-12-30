@@ -90,15 +90,15 @@ describe("Build Greenwood With: ", function () {
         expect(functionFolders.length).to.be.equal(7);
       });
 
-      it("should output the expected package.json for each serverless function", function () {
-        [...functionFolders, ...routeFolders].forEach(async (folder) => {
+      it("should output the expected package.json for each serverless function", async function () {
+        for (const folder of [...functionFolders, ...routeFolders]) {
           const packageJson = await fs.readFile(
             new URL("./package.json", `file://${folder}/`),
             "utf-8",
           );
 
           expect(packageJson).to.be.equal('{"type":"module"}');
-        });
+        }
       });
     });
 

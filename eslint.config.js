@@ -74,6 +74,14 @@ export default [
     },
     rules: {
       "@greenwood/eslint/test-runner-cleanup-order": "error",
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.property.name='forEach'] > :matches(ArrowFunctionExpression, FunctionExpression)[async=true]",
+          message: "Use for...of with await or Promise.all with map instead of async forEach.",
+        },
+      ],
     },
   },
   {

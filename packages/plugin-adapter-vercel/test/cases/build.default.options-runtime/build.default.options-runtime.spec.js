@@ -78,26 +78,22 @@ describe("Build Greenwood With: ", function () {
         expect(configFile).to.be.equal('{"version":3}');
       });
 
-      it("should output the expected package.json for each serverless function", function () {
-        functionFolders.forEach((folder) => {
-          fs.readFile(path.join(folder, "package.json"), "utf-8", (err, contents) => {
-            if (!err) {
-              expect(contents).to.equal('{"type":"module"}');
-            }
-          });
-        });
+      it("should output the expected package.json for each serverless function", async function () {
+        for (const folder of functionFolders) {
+          const packageJson = await fs.readFile(path.join(folder, "package.json"), "utf-8");
+
+          expect(packageJson).to.be.equal('{"type":"module"}');
+        }
       });
 
-      it("should output the expected .vc-config.json for each serverless function with runtime option honored", function () {
-        functionFolders.forEach((folder) => {
-          fs.readFile(path.join(folder, ".vc-config.json"), "utf-8", (err, contents) => {
-            if (!err) {
-              expect(contents).to.equal(
-                '{"runtime":"nodejs22.x","handler":"index.js","launcherType":"Nodejs","shouldAddHelpers":true}',
-              );
-            }
-          });
-        });
+      it("should output the expected .vc-config.json for each serverless function with runtime option honored", async function () {
+        for (const folder of functionFolders) {
+          const vcConfig = await fs.readFile(path.join(folder, ".vc-config.json"), "utf-8");
+
+          expect(vcConfig).to.be.equal(
+            '{"runtime":"nodejs22.x","handler":"index.js","launcherType":"Nodejs","shouldAddHelpers":true}',
+          );
+        }
       });
     });
 

@@ -1,6 +1,6 @@
 {
   "name": "@greenwood/plugin-include-html",
-  "version": "0.36.0-alpha.0",
+  "version": "0.36.0-alpha.1",
   "description": "A Greenwood plugin to let you render server side JS from HTML or JS at build time as HTML.",
   "repository": {
     "type": "git",
@@ -36,7 +36,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@greenwood/cli": "^0.35.0"
+    "@greenwood/cli": "^0.36.0-alpha.1"
   },
   "devDependencies": {
     "@greenwood/cli": "workspace:*"

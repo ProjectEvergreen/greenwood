@@ -2,9 +2,26 @@ name: Continuous Integration (Deno)
 
 on: [pull_request]
 
+concurrency:
+  group: ${{ github.workflow }}-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  deno:
-    runs-on: ubuntu-latest
+  build:
+    name: build (Deno, ${{ matrix.os }}, ${{ matrix.loaders && 'loaders' || 'standard' }})
+    # skip CI for automated release PRs
+    if: >-
+      ${{ !(github.base_ref == 'master' &&
+           github.event.pull_request.head.repo.full_name == github.repository &&
+           github.event.pull_request.user.login == 'github-actions[bot]' &&
+           startsWith(github.head_ref, 'release/v')) }}
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        loaders: [false, true]
 
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -24,18 +41,42 @@ jobs:
         with:
           cache: true
 
-      - name: Installing project dependencies
+      - name: Install project dependencies
         env:
-          # We install Chrome manually in the next step.
           PUPPETEER_SKIP_DOWNLOAD: "true"
         run: pnpm install --frozen-lockfile
 
-      - name: Install Chrome from Puppeteer
+      - name: Install Chrome on Linux
+        if: runner.os == 'Linux'
         run: bash ./.github/workflows/chromium-lib-install.sh
 
+      - name: Install Chrome on Windows
+        if: runner.os == 'Windows'
+        run: pnpm exec puppeteer browsers install chrome
+
       - name: Test
+        if: matrix.loaders == false
         run: deno task test:deno
 
+      - name: Test loaders
+        if: matrix.loaders
+        run: deno task test:loaders:deno
+
       - name: Build
+        if: matrix.loaders == false
         working-directory: www
         run: deno run -A --import ../packages/cli/src/runtimes/deno/register.js ../packages/cli/src/bin.js build
+
+  # report a single required check even when the release PR skips the matrix
+  deno-ci:
+    name: Deno CI
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check matrix result
+        run: |
+          case "${{ needs.build.result }}" in
+            success|skipped) exit 0 ;;
+            *) exit 1 ;;
+          esac

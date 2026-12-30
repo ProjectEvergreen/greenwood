@@ -93,28 +93,28 @@ describe("Build Greenwood With: ", function () {
         expect(configFile).to.be.equal('{"version":3}');
       });
 
-      it("should output the expected package.json for each serverless function", function () {
-        functionFolders.forEach(async (folder) => {
+      it("should output the expected package.json for each serverless function", async function () {
+        for (const folder of functionFolders) {
           const packageJson = await fs.readFile(
             new URL("./package.json", pathToFileURL(`${folder}/`)),
             "utf-8",
           );
 
           expect(packageJson).to.be.equal('{"type":"module"}');
-        });
+        }
       });
 
-      it("should output the expected .vc-config.json for each serverless function", function () {
-        functionFolders.forEach(async (folder) => {
-          const packageJson = await fs.readFile(
-            new URL("./vc-config.json", pathToFileURL(`${folder}/`)),
+      it("should output the expected .vc-config.json for each serverless function", async function () {
+        for (const folder of functionFolders) {
+          const vcConfig = await fs.readFile(
+            new URL("./.vc-config.json", pathToFileURL(`${folder}/`)),
             "utf-8",
           );
 
-          expect(packageJson).to.be.equal(
+          expect(vcConfig).to.be.equal(
             '{"runtime":"nodejs24.x","handler":"index.js","launcherType":"Nodejs","shouldAddHelpers":true}',
           );
-        });
+        }
       });
     });
 
