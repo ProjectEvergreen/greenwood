@@ -157,7 +157,9 @@ describe("Build Greenwood With: ", function () {
           );
           const url = script.textContent.match(/\/\/# sourceMappingURL=(\S+)\s*$/)[1];
           const { pathname } = new URL(url, "http://localhost/blog/");
-          const map = JSON.parse(await fs.readFile(new URL(`.${pathname}`, publicDir), "utf-8"));
+          const map = JSON.parse(
+            await fs.promises.readFile(new URL(`.${pathname}`, publicDir), "utf-8"),
+          );
 
           return map.sourcesContent.join("");
         }
