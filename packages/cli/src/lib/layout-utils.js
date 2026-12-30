@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import { valid } from "node-html-parser";
-import { parseHtml, createHtmlElement, insertHtml } from "./html-utils.js";
+import { parseHtml, parseHtmlDocument, createHtmlElement, insertHtml } from "./html-utils.js";
 import { checkResourceExists } from "./resource-utils.js";
 import { Worker } from "node:worker_threads";
 import { asyncFilter } from "./async-utils.js";
@@ -68,8 +68,8 @@ async function mergeContentIntoLayout(
 ) {
   const activeFrontmatterTitleKey = "${globalThis.page.title}";
   // keep comments, especially for SSR placeholder markers
-  const parentRoot = parentContents ? parseHtml(parentContents) : null;
-  const childRoot = parseHtml(childContents);
+  const parentRoot = parentContents ? parseHtmlDocument(parentContents) : null;
+  const childRoot = parseHtmlDocument(childContents);
   let mergedContents = "";
 
   if ((parentContents && !valid(parentContents)) || (childContents && !valid(childContents))) {
