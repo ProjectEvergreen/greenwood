@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import { getDynamicPages, getStaticPages } from "@greenwood/cli/src/lib/graph-utils.js";
-import { getSegmentGroupName } from "@greenwood/cli/src/lib/url-utils.js";
+import { escapePatternSyntax, getSegmentGroupName } from "@greenwood/cli/src/lib/url-utils.js";
 
 const ADAPTER_OUTPUT_DIR = ".deno-deploy";
 const ROUTE_WORKER_FILE = "route-worker.js";
@@ -30,7 +30,7 @@ function generateServer(compilation, serveStatic) {
       ? { key: segment.key, group: getSegmentGroupName(segment.key) }
       : null;
     const outputPath = type === "api" ? `api/${id}.js` : outputHref.replace(outputDir.href, "");
-    const pathname = segment ? `${basePath}${segment.pathname}` : route;
+    const pathname = segment ? `${basePath}${segment.pathname}` : escapePatternSyntax(route);
     const shouldIsolate = isolation || isolationMode;
     const target = shouldIsolate
       ? `moduleUrl: new URL("../public/${outputPath}", import.meta.url).href, isolation: true`

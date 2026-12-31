@@ -3,6 +3,11 @@ function getSegmentGroupName(key) {
   return /^[A-Za-z_]\w*$/.test(key) ? key : "param";
 }
 
+// escape URLPattern syntax so a static route only matches its literal path
+function escapePatternSyntax(pathname) {
+  return pathname.replace(/[\\:*?+(){}]/g, "\\$&");
+}
+
 // get the dynamic segments from a dynamic route, e.g. pages/blog/[slug].js
 function getDynamicSegmentsFromRoute({ route }) {
   // derive the key from the bracket in the route itself; stripping the extension substring
@@ -120,6 +125,7 @@ function getOutputHrefForStaticPath(dynamicStaticPath, segment, outputHref) {
 }
 
 export {
+  escapePatternSyntax,
   getDynamicSegmentsFromRoute,
   getMatchingDynamicApiRoute,
   getParamsFromSegment,
