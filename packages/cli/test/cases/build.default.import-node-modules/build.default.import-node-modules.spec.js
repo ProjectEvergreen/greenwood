@@ -114,10 +114,8 @@ describe("Build Greenwood With: ", function () {
     // https://github.com/ProjectEvergreen/greenwood/issues/2012
     describe("a package with the same name as a NodeJS built-in", function () {
       it("should bundle the installed package instead of leaving a bare import", async function () {
-        const [main] = await glob.promise(
-          fileURLToPath(new URL("main.*.js", this.context.publicDir)),
-        );
-        const contents = fs.readFileSync(main, "utf-8");
+        const [main] = await Array.fromAsync(glob("main.*.js", { cwd: this.context.publicDir }));
+        const contents = fs.readFileSync(new URL(main, this.context.publicDir), "utf-8");
 
         expect(contents).to.contain("punycode from node_modules");
         expect(contents).to.not.match(/(from|import)\s*["']punycode["']/);
