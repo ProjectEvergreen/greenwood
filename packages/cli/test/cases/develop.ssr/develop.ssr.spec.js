@@ -20,6 +20,7 @@
  *       first-post.js
  *       index.js
  *     artists.js
+ *     feed.json.js
  *     page-object.js
  *     post.js
  *   layouts/
@@ -325,6 +326,39 @@ describe("Develop Greenwood With: ", function () {
 
         expect(heading.length).to.equal(1);
         expect(heading[0].textContent).to.equal("Nested SSR First Post page should work!");
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1990
+    describe("Develop command with HTML route response for a page named feed.json.js", function () {
+      let response;
+      let dom;
+      let feedPageGraphData;
+
+      before(async function () {
+        const graph = JSON.parse(
+          await fs.promises.readFile(new URL(".greenwood/graph.json", outputUrl), "utf-8"),
+        );
+
+        response = await fetch(`${hostname}/feed.json/`);
+        dom = new JSDOM(await response.clone().text());
+        feedPageGraphData = graph.find((page) => page.pageHref.endsWith("/feed.json.js"));
+      });
+
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
+      it("should have the expected output for the page", function () {
+        const headings = dom.window.document.querySelectorAll("body > h1");
+
+        expect(headings.length).to.equal(1);
+        expect(headings[0].textContent).to.equal("feed.json");
+      });
+
+      it("should have the expected id and route in the graph", function () {
+        expect(feedPageGraphData.id).to.equal("feed.json");
+        expect(feedPageGraphData.route).to.equal("/feed.json/");
       });
     });
   });

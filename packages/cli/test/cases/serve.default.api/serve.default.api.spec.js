@@ -21,6 +21,7 @@
  *       greeting.js
  *       missing.js
  *       nothing.js
+ *       products.json.js
  *       submit-form-data.js
  *       submit-json.js
  *   components/
@@ -255,6 +256,27 @@ describe("Serve Greenwood With: ", function () {
 
       it("should return the expected response message", function (done) {
         expect(body).to.equal("I am a nested API route!");
+        done();
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1990
+    describe("Serve command with an API route named products.json.js", function () {
+      let response = {};
+      let body;
+
+      before(async function () {
+        response = await fetch(`${hostname}/api/products.json`);
+        body = await response.clone().text();
+      });
+
+      it("should return a 200 status", function (done) {
+        expect(response.status).to.equal(200);
+        done();
+      });
+
+      it("should return the expected response body", function (done) {
+        expect(body).to.equal(JSON.stringify({ route: "products.json" }));
         done();
       });
     });
