@@ -20,7 +20,7 @@
  *     index.html
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getDependencyFiles, getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
@@ -181,7 +181,7 @@ describe("Build Greenwood With: ", function () {
 
       it("should output a single CSS file for custom theme pack styles/theme.css", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("**/theme.*.css", this.context.publicDir))),
+          await Array.fromAsync(glob("**/theme.*.css", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
 
@@ -210,7 +210,7 @@ describe("Build Greenwood With: ", function () {
 
       it("should output a single JS file for custom theme pack components/greeting.js", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("**/greeting.*.js", this.context.publicDir))),
+          await Array.fromAsync(glob("**/greeting.*.js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
 

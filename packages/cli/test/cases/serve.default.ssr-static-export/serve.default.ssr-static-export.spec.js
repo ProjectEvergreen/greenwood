@@ -23,12 +23,11 @@
  *     app.html
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 import { startServer, stopServer } from "../../../../../test/server.js";
 
 describe("Serve Greenwood With: ", function () {
@@ -160,7 +159,7 @@ describe("Serve Greenwood With: ", function () {
 
       it("should have no bundled SSR output for the page", async function () {
         const scriptFiles = (
-          await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir)))
+          await Array.fromAsync(glob("*.js", { cwd: this.context.publicDir }))
         ).filter((file) => file.indexOf("artists.js") >= 0);
 
         expect(scriptFiles.length).to.equal(0);

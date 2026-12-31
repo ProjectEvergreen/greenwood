@@ -30,7 +30,7 @@
  *   main.js
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -63,7 +63,7 @@ describe("Build Greenwood With: ", function () {
       let scripts;
 
       before(async function () {
-        scripts = await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir)));
+        scripts = await Array.fromAsync(glob("*.js", { cwd: this.context.publicDir }));
         dom = await JSDOM.fromFile(fileURLToPath(new URL("index.html", this.context.publicDir)));
       });
 

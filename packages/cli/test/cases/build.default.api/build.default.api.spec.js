@@ -18,13 +18,10 @@
  *       greeting.js
  */
 import { expect } from "chai";
-import glob from "glob-promise";
 import fs from "node:fs/promises";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
-
 describe("Build Greenwood With: ", function () {
   const LABEL = "Default Config and API Routes";
   const cliUrl = new URL("../../../src/bin.js", import.meta.url);
@@ -49,19 +46,19 @@ describe("Build Greenwood With: ", function () {
     describe("Default output", function () {
       it("should contain no HTML files in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("*.html", this.context.publicDir))),
+          await Array.fromAsync(fs.glob("*.html", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(0);
       });
 
       it("should contain no JS files in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("*.html", this.context.publicDir))),
+          await Array.fromAsync(fs.glob("*.html", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(0);
       });
 
       it("should contain one API route in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("api/**/*.js", this.context.publicDir))),
+          await Array.fromAsync(fs.glob("api/**/*.js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
 

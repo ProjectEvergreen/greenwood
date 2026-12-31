@@ -29,11 +29,10 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import path from "node:path";
 import { Runner } from "gallinago";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
-import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Import Attributes used in static pages";
@@ -62,17 +61,18 @@ describe("Build Greenwood With: ", function () {
       let dollarSignStyles;
 
       before(async function () {
-        scripts = await glob.promise(fileURLToPath(new URL("public/card.*.js", outputUrl)));
-        dollarSignStyles = await glob.promise(
-          fileURLToPath(new URL("public/asset-927.*.css", outputUrl)),
+        scripts = await Array.fromAsync(glob("public/card.*.js", { cwd: outputUrl }));
+        dollarSignStyles = await Array.fromAsync(
+          glob("public/asset-927.*.css", { cwd: outputUrl }),
         );
       });
 
       it("should reference the emitted global stylesheet without expanding filename replacement tokens", async function () {
-        const scriptContents = fs.readFileSync(scripts[0], "utf-8");
-        const themes = await glob.promise(
-          fileURLToPath(new URL("public/styles/theme-*.css", outputUrl)),
+        const scriptContents = fs.readFileSync(
+          new URL(scripts[0].split(path.sep).join("/"), outputUrl),
+          "utf-8",
         );
+        const themes = await Array.fromAsync(glob("public/styles/theme-*.css", { cwd: outputUrl }));
 
         expect(scripts.length).to.equal(1);
         expect(themes.length).to.equal(1);
@@ -86,7 +86,10 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have the expected import attribute for importing card.css as a Constructable Stylesheet in the card.js bundle", function () {
-        const scriptContents = fs.readFileSync(scripts[0], "utf-8");
+        const scriptContents = fs.readFileSync(
+          new URL(scripts[0].split(path.sep).join("/"), outputUrl),
+          "utf-8",
+        );
 
         expect(scripts.length).to.equal(1);
         const cssImport = new RegExp(
@@ -100,14 +103,20 @@ describe("Build Greenwood With: ", function () {
       // This filename consistently produces the Rollup reference ID BAdZ7Z$$ across operating systems.
       // https://github.com/ProjectEvergreen/greenwood/issues/1816
       it("should bundle an import attribute whose Rollup reference ID contains two dollar signs", function () {
-        const scriptContents = fs.readFileSync(scripts[0], "utf-8");
+        const scriptContents = fs.readFileSync(
+          new URL(scripts[0].split(path.sep).join("/"), outputUrl),
+          "utf-8",
+        );
 
         expect(dollarSignStyles.length).to.equal(1);
         expect(scriptContents).to.contain(`/${path.basename(dollarSignStyles[0])}`);
       });
 
       it("should have the expected import attribute for importing @spectrum-css/card as a Constructable Stylesheet in the card.js bundle", function () {
-        const scriptContents = fs.readFileSync(scripts[0], "utf-8");
+        const scriptContents = fs.readFileSync(
+          new URL(scripts[0].split(path.sep).join("/"), outputUrl),
+          "utf-8",
+        );
 
         expect(scriptContents).to.match(
           /const ([A-Za-z_$][\w$]*)=new CSSStyleSheet;\1\.replaceSync\("\.spectrum-Card\{--spectrum-card-background-color/,
@@ -116,7 +125,10 @@ describe("Build Greenwood With: ", function () {
 
       // https://github.com/ProjectEvergreen/greenwood/issues/1913
       it("should distinguish same-name stylesheets and reuse identical contents", function () {
-        const scriptContents = fs.readFileSync(scripts[0], "utf-8");
+        const scriptContents = fs.readFileSync(
+          new URL(scripts[0].split(path.sep).join("/"), outputUrl),
+          "utf-8",
+        );
         const imports = Array.from(
           scriptContents.matchAll(new RegExp(`from"/(${cardFilename})"`, "g")),
           (match) => match[1],

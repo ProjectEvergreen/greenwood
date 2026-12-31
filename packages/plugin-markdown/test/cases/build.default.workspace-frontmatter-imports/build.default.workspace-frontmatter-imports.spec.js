@@ -32,7 +32,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
@@ -72,32 +72,30 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should output the expected number of JS files from frontmatter imports", async function () {
-        const jsFiles = await glob.promise(
-          fileURLToPath(new URL("**/**/*.js", this.context.publicDir)),
-        );
+        const jsFiles = await Array.fromAsync(glob("**/**/*.js", { cwd: this.context.publicDir }));
 
         expect(jsFiles).to.have.lengthOf(2);
       });
 
       it("should output an unoptimized counter.css file from frontmatter import", async function () {
-        const cssFiles = await glob.promise(
-          fileURLToPath(new URL("**/**/counter.*.css", this.context.publicDir)),
+        const cssFiles = await Array.fromAsync(
+          glob("**/**/counter.*.css", { cwd: this.context.publicDir }),
         );
 
         expect(cssFiles).to.have.lengthOf(1);
       });
 
       it("should output a counter.js file from frontmatter import", async function () {
-        const jsFiles = await glob.promise(
-          fileURLToPath(new URL("**/**/counter.*.js", this.context.publicDir)),
+        const jsFiles = await Array.fromAsync(
+          glob("**/**/counter.*.js", { cwd: this.context.publicDir }),
         );
 
         expect(jsFiles).to.have.lengthOf(1);
       });
 
       it("should output a multi-hyphen.js file from frontmatter import", async function () {
-        const jsFiles = await glob.promise(
-          fileURLToPath(new URL("**/**/multi-hyphen.*.js", this.context.publicDir)),
+        const jsFiles = await Array.fromAsync(
+          glob("**/**/multi-hyphen.*.js", { cwd: this.context.publicDir }),
         );
 
         expect(jsFiles).to.have.lengthOf(1);

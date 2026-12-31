@@ -26,14 +26,12 @@
  *     index.js
  */
 import { expect } from "chai";
-import fs from "node:fs/promises";
-import glob from "glob-promise";
+import fs from "node:fs";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
-import path from "node:path";
 import { checkResourceExists } from "@greenwood/cli/src/lib/resource-utils.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath, pathToFileURL } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Vercel Adapter plugin output with runtime option set";
@@ -62,9 +60,12 @@ describe("Build Greenwood With: ", function () {
       let functionFolders;
 
       before(async function () {
-        configFile = await fs.readFile(new URL("./config.json", vercelOutputFolder), "utf-8");
-        functionFolders = await glob.promise(
-          fileURLToPath(new URL("./**/*.func", vercelFunctionsOutputUrl)),
+        configFile = await fs.promises.readFile(
+          new URL("./config.json", vercelOutputFolder),
+          "utf-8",
+        );
+        functionFolders = await Array.fromAsync(
+          glob("./**/*.func", { cwd: vercelFunctionsOutputUrl }),
         );
       });
 
@@ -78,7 +79,10 @@ describe("Build Greenwood With: ", function () {
 
       it("should output the expected package.json for each serverless function", async function () {
         for (const folder of functionFolders) {
-          const packageJson = await fs.readFile(path.join(folder, "package.json"), "utf-8");
+          const packageJson = await fs.promises.readFile(
+            new URL(`${folder}/package.json`, vercelFunctionsOutputUrl),
+            "utf-8",
+          );
 
           expect(packageJson).to.be.equal('{"type":"module"}');
         }
@@ -86,7 +90,10 @@ describe("Build Greenwood With: ", function () {
 
       it("should output the expected .vc-config.json for each serverless function with runtime option honored", async function () {
         for (const folder of functionFolders) {
-          const vcConfig = await fs.readFile(path.join(folder, ".vc-config.json"), "utf-8");
+          const vcConfig = await fs.promises.readFile(
+            new URL(`${folder}/.vc-config.json`, vercelFunctionsOutputUrl),
+            "utf-8",
+          );
 
           expect(vcConfig).to.be.equal(
             '{"runtime":"nodejs22.x","handler":"index.js","launcherType":"Nodejs","shouldAddHelpers":true}',
@@ -97,14 +104,17 @@ describe("Build Greenwood With: ", function () {
 
     describe("Static directory output", function () {
       it("should return the expected response when the serverless adapter entry point handler is invoked", async function () {
-        const publicFiles = await glob.promise(fileURLToPath(new URL("public/**/**", outputUrl)));
+        const publicFiles = await Array.fromAsync(glob("public/**/**", { cwd: outputUrl }));
 
         for (const file of publicFiles) {
-          const buildOutputDestination = file.replace(
-            fileURLToPath(new URL("public", outputUrl)),
-            fileURLToPath(new URL("static", vercelOutputFolder)),
+          const buildOutputDestination = new URL(
+            file
+              .split(String.fromCharCode(92))
+              .join("/")
+              .replace(/^public(?=\/|$)/, "static"),
+            vercelOutputFolder,
           );
-          const itExists = await checkResourceExists(pathToFileURL(buildOutputDestination));
+          const itExists = await checkResourceExists(buildOutputDestination);
 
           expect(itExists).to.be.equal(true);
         }

@@ -38,7 +38,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
@@ -78,32 +78,30 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should output the expected number of JS files from frontmatter imports", async function () {
-        const jsFiles = await glob.promise(
-          fileURLToPath(new URL("**/**/*.js", this.context.publicDir)),
-        );
+        const jsFiles = await Array.fromAsync(glob("**/**/*.js", { cwd: this.context.publicDir }));
 
         expect(jsFiles).to.have.lengthOf(5);
       });
 
       it("should output an unoptimized counter.css file from frontmatter import", async function () {
-        const cssFiles = await glob.promise(
-          fileURLToPath(new URL("**/**/counter.*.css", this.context.publicDir)),
+        const cssFiles = await Array.fromAsync(
+          glob("**/**/counter.*.css", { cwd: this.context.publicDir }),
         );
 
         expect(cssFiles).to.have.lengthOf(1);
       });
 
       it("should output a counter.js file from frontmatter import", async function () {
-        const jsFiles = await glob.promise(
-          fileURLToPath(new URL("**/**/counter.*.js", this.context.publicDir)),
+        const jsFiles = await Array.fromAsync(
+          glob("**/**/counter.*.js", { cwd: this.context.publicDir }),
         );
 
         expect(jsFiles).to.have.lengthOf(1);
       });
 
       it("should output a multi-hyphen.js file from frontmatter import", async function () {
-        const jsFiles = await glob.promise(
-          fileURLToPath(new URL("**/**/multi-hyphen.*.js", this.context.publicDir)),
+        const jsFiles = await Array.fromAsync(
+          glob("**/**/multi-hyphen.*.js", { cwd: this.context.publicDir }),
         );
 
         expect(jsFiles).to.have.lengthOf(1);
@@ -174,10 +172,13 @@ describe("Build Greenwood With: ", function () {
 
       describe("Frontmatter JavaScript import", () => {
         it("should output a transformed frontmatter-standard.js file from custom frontmatter import", async function () {
-          const jsFiles = await glob.promise(
-            fileURLToPath(new URL("**/**/frontmatter-standard.*.js", this.context.publicDir)),
+          const jsFiles = await Array.fromAsync(
+            glob("**/**/frontmatter-standard.*.js", { cwd: this.context.publicDir }),
           );
-          const contents = await fs.promises.readFile(jsFiles[0], "utf-8");
+          const contents = await fs.promises.readFile(
+            new URL(jsFiles[0], this.context.publicDir),
+            "utf-8",
+          );
 
           expect(jsFiles).to.have.lengthOf(1);
           expect(contents).to.contain('console.log({message:"Hello from frontmatter standard"});');
@@ -195,10 +196,13 @@ describe("Build Greenwood With: ", function () {
 
       describe("Custom Frontmatter JavaScript import format with expected contents transformed", () => {
         it("should output a transformed frontmatter-typescript.js file from custom frontmatter import", async function () {
-          const jsFiles = await glob.promise(
-            fileURLToPath(new URL("**/**/frontmatter-typescript.*.js", this.context.publicDir)),
+          const jsFiles = await Array.fromAsync(
+            glob("**/**/frontmatter-typescript.*.js", { cwd: this.context.publicDir }),
           );
-          const contents = await fs.promises.readFile(jsFiles[0], "utf-8");
+          const contents = await fs.promises.readFile(
+            new URL(jsFiles[0], this.context.publicDir),
+            "utf-8",
+          );
 
           expect(jsFiles).to.have.lengthOf(1);
           expect(contents).to.contain('console.log({message:"Hello from frontmatter custom"});');
@@ -216,10 +220,13 @@ describe("Build Greenwood With: ", function () {
 
       describe("Custom Frontmatter CSS import format with expected contents transformed", () => {
         it("should output a frontmatter-custom.css file from custom frontmatter import", async function () {
-          const cssFiles = await glob.promise(
-            fileURLToPath(new URL("**/**/frontmatter-custom.*.css", this.context.publicDir)),
+          const cssFiles = await Array.fromAsync(
+            glob("**/**/frontmatter-custom.*.css", { cwd: this.context.publicDir }),
           );
-          const contents = await fs.promises.readFile(cssFiles[0], "utf-8");
+          const contents = await fs.promises.readFile(
+            new URL(cssFiles[0], this.context.publicDir),
+            "utf-8",
+          );
 
           expect(cssFiles).to.have.lengthOf(1);
           expect(contents).to.equal("body{--primary-color:'red'}");

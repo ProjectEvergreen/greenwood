@@ -23,7 +23,7 @@
  *   index.html
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import path from "node:path";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -59,8 +59,8 @@ describe("Build Greenwood With: ", function () {
 
       before(async function () {
         dom = await JSDOM.fromFile(fileURLToPath(new URL("index.html", this.context.publicDir)));
-        htmlFiles = await glob(fileURLToPath(new URL("**/*.html", this.context.publicDir)));
-        jsFiles = await glob(fileURLToPath(new URL("**/*.js", this.context.publicDir)));
+        htmlFiles = await Array.fromAsync(glob("**/*.html", { cwd: this.context.publicDir }));
+        jsFiles = await Array.fromAsync(glob("**/*.js", { cwd: this.context.publicDir }));
       });
 
       it("should only have one HTML file in the output directory", function () {

@@ -26,12 +26,11 @@
  *     app.html
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 import { startServer, stopServer } from "../../../../../test/server.js";
 
 // https://github.com/ProjectEvergreen/greenwood/issues/1099
@@ -96,16 +95,16 @@ describe("Serve Greenwood With: ", function () {
         });
 
         it("should have the expected bundled SSR output for the page", async function () {
-          const scriptFiles = await glob.promise(
-            fileURLToPath(new URL("index.route*.js", this.context.publicDir)),
+          const scriptFiles = await Array.fromAsync(
+            glob("index.route*.js", { cwd: this.context.publicDir }),
           );
 
           expect(scriptFiles.length).to.equal(2);
         });
 
         it("should not emit static HTML for the SSR page", async function () {
-          const htmlFiles = await glob.promise(
-            fileURLToPath(new URL("index.html", this.context.publicDir)),
+          const htmlFiles = await Array.fromAsync(
+            glob("index.html", { cwd: this.context.publicDir }),
           );
 
           expect(htmlFiles.length).to.equal(0);

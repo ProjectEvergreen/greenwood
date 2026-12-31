@@ -35,7 +35,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles, tagsMatch } from "../../../../../test/utils.js";
@@ -143,7 +143,7 @@ describe("Build Greenwood With: ", function () {
 
         it("should output two JS bundle files", async function () {
           expect(
-            await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir))),
+            await Array.fromAsync(glob("*.js", { cwd: this.context.publicDir })),
           ).to.have.lengthOf(2);
         });
 
@@ -157,9 +157,7 @@ describe("Build Greenwood With: ", function () {
 
         it("should output one CSS file", async function () {
           expect(
-            await glob.promise(
-              fileURLToPath(new URL("styles/theme.*.css", this.context.publicDir)),
-            ),
+            await Array.fromAsync(glob("styles/theme.*.css", { cwd: this.context.publicDir })),
           ).to.have.lengthOf(1);
         });
 

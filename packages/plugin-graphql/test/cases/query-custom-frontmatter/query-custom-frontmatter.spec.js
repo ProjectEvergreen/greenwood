@@ -28,7 +28,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -77,20 +77,20 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should output a single (partial) *-cache.json file, one per each query made", async function () {
-        const cacheFiles = await glob.promise(
-          fileURLToPath(new URL("*-cache.json", this.context.publicDir)),
+        const cacheFiles = await Array.fromAsync(
+          glob("*-cache.json", { cwd: this.context.publicDir }),
         );
 
         expect(cacheFiles).to.have.lengthOf(1);
       });
 
       it("should output a (partial) *-cache.json files, one per each query made, that are all defined", async function () {
-        const cacheFiles = await glob.promise(
-          fileURLToPath(new URL("*-cache.json", this.context.publicDir)),
+        const cacheFiles = await Array.fromAsync(
+          glob("*-cache.json", { cwd: this.context.publicDir }),
         );
 
         cacheFiles.forEach((file) => {
-          const cache = JSON.parse(fs.readFileSync(file, "utf-8"));
+          const cache = JSON.parse(fs.readFileSync(new URL(file, this.context.publicDir), "utf-8"));
 
           expect(cache).to.not.be.undefined;
         });

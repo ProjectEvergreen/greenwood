@@ -45,8 +45,7 @@
  *     message.txt
  */
 import { expect } from "chai";
-import fs from "node:fs/promises";
-import glob from "glob-promise";
+import fs, { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import path from "node:path";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -80,8 +79,10 @@ describe("Build Greenwood With: ", function () {
       let redirectsFile;
 
       before(async function () {
-        zipFiles = await glob.promise(fileURLToPath(new URL("./*.zip", netlifyFunctionsOutputUrl)));
-        redirectsFile = await glob.promise(fileURLToPath(new URL("public/_redirects", outputUrl)));
+        zipFiles = (await Array.fromAsync(glob("./*.zip", { cwd: netlifyFunctionsOutputUrl }))).map(
+          (file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file),
+        );
+        redirectsFile = await Array.fromAsync(glob("public/_redirects", { cwd: outputUrl }));
       });
 
       it("should have the expected number of generated zip files for each function", function () {
@@ -109,9 +110,9 @@ describe("Build Greenwood With: ", function () {
       let apiFunctions;
 
       before(async function () {
-        apiFunctions = await glob.promise(
-          fileURLToPath(new URL("./api-greeting.zip", netlifyFunctionsOutputUrl)),
-        );
+        apiFunctions = (
+          await Array.fromAsync(glob("./api-greeting.zip", { cwd: netlifyFunctionsOutputUrl }))
+        ).map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file));
       });
 
       it("should output one API route as a serverless function zip file", function () {
@@ -149,8 +150,8 @@ describe("Build Greenwood With: ", function () {
           dir: fileURLToPath(new URL(`${name}/`, netlifyFunctionsOutputUrl)),
         });
 
-        const assets = await glob.promise(
-          fileURLToPath(new URL(`./${name}/*`, netlifyFunctionsOutputUrl)),
+        const assets = await Array.fromAsync(
+          glob(`./${name}/*`, { cwd: netlifyFunctionsOutputUrl }),
         );
         const exists = assets.find((asset) => {
           const name = asset.split("/").pop();
@@ -184,9 +185,9 @@ describe("Build Greenwood With: ", function () {
       let apiFunctions;
 
       before(async function () {
-        apiFunctions = await glob.promise(
-          fileURLToPath(new URL("./api-fragment.zip", netlifyFunctionsOutputUrl)),
-        );
+        apiFunctions = (
+          await Array.fromAsync(glob("./api-fragment.zip", { cwd: netlifyFunctionsOutputUrl }))
+        ).map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file));
       });
 
       it("should output one API route as a serverless function zip file", function () {
@@ -226,10 +227,10 @@ describe("Build Greenwood With: ", function () {
           dir: fileURLToPath(new URL(`${name}/`, netlifyFunctionsOutputUrl)),
         });
 
-        const chunks = await glob.promise(
-          fileURLToPath(
-            new URL(`./${name}/${name.replace("api-", "")}.*.js`, netlifyFunctionsOutputUrl),
-          ),
+        const chunks = await Array.fromAsync(
+          glob(`./${name}/${name.replace("api-", "")}.*.js`, {
+            cwd: netlifyFunctionsOutputUrl,
+          }),
         );
 
         expect(chunks.length).to.equal(1);
@@ -240,9 +241,9 @@ describe("Build Greenwood With: ", function () {
       let apiFunctions;
 
       before(async function () {
-        apiFunctions = await glob.promise(
-          fileURLToPath(new URL("./api-submit-json.zip", netlifyFunctionsOutputUrl)),
-        );
+        apiFunctions = (
+          await Array.fromAsync(glob("./api-submit-json.zip", { cwd: netlifyFunctionsOutputUrl }))
+        ).map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file));
       });
 
       it("should output one API route as a serverless function zip file", function () {
@@ -283,9 +284,11 @@ describe("Build Greenwood With: ", function () {
       let apiFunctions;
 
       before(async function () {
-        apiFunctions = await glob.promise(
-          fileURLToPath(new URL("./api-submit-form-data.zip", netlifyFunctionsOutputUrl)),
-        );
+        apiFunctions = (
+          await Array.fromAsync(
+            glob("./api-submit-form-data.zip", { cwd: netlifyFunctionsOutputUrl }),
+          )
+        ).map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file));
       });
 
       it("should output one API route as a serverless function zip file", function () {
@@ -325,9 +328,9 @@ describe("Build Greenwood With: ", function () {
       let apiFunctions;
 
       before(async function () {
-        apiFunctions = await glob.promise(
-          fileURLToPath(new URL("./api-search.zip", netlifyFunctionsOutputUrl)),
-        );
+        apiFunctions = (
+          await Array.fromAsync(glob("./api-search.zip", { cwd: netlifyFunctionsOutputUrl }))
+        ).map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file));
       });
 
       it("should output one API route as a serverless function zip file", function () {
@@ -370,9 +373,11 @@ describe("Build Greenwood With: ", function () {
       let apiFunctions;
 
       before(async function () {
-        apiFunctions = await glob.promise(
-          fileURLToPath(new URL("./api-nested-endpoint.zip", netlifyFunctionsOutputUrl)),
-        );
+        apiFunctions = (
+          await Array.fromAsync(
+            glob("./api-nested-endpoint.zip", { cwd: netlifyFunctionsOutputUrl }),
+          )
+        ).map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file));
       });
 
       it("should output one API route as a serverless function zip file", function () {
@@ -408,9 +413,9 @@ describe("Build Greenwood With: ", function () {
       let pageFunctions;
 
       before(async function () {
-        pageFunctions = (
-          await glob.promise(fileURLToPath(new URL("./*.zip", netlifyFunctionsOutputUrl)))
-        ).filter((zipFile) => path.basename(zipFile) === "index.zip");
+        pageFunctions = (await Array.fromAsync(glob("./*.zip", { cwd: netlifyFunctionsOutputUrl })))
+          .map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file))
+          .filter((zipFile) => path.basename(zipFile) === "index.zip");
       });
 
       it("should output one SSR page as a serverless function zip file", function () {
@@ -451,9 +456,9 @@ describe("Build Greenwood With: ", function () {
       let pageFunctions;
 
       before(async function () {
-        pageFunctions = (
-          await glob.promise(fileURLToPath(new URL("./*.zip", netlifyFunctionsOutputUrl)))
-        ).filter((zipFile) => path.basename(zipFile).startsWith("artists"));
+        pageFunctions = (await Array.fromAsync(glob("./*.zip", { cwd: netlifyFunctionsOutputUrl })))
+          .map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file))
+          .filter((zipFile) => path.basename(zipFile).startsWith("artists"));
       });
 
       it("should output one SSR page as a serverless function zip file", function () {
@@ -493,9 +498,9 @@ describe("Build Greenwood With: ", function () {
       let pageFunctions;
 
       before(async function () {
-        pageFunctions = (
-          await glob.promise(fileURLToPath(new URL("./*.zip", netlifyFunctionsOutputUrl)))
-        ).filter((zipFile) => path.basename(zipFile).startsWith("users"));
+        pageFunctions = (await Array.fromAsync(glob("./*.zip", { cwd: netlifyFunctionsOutputUrl })))
+          .map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file))
+          .filter((zipFile) => path.basename(zipFile).startsWith("users"));
       });
 
       it("should output one SSR page as a serverless function zip file", function () {
@@ -536,9 +541,9 @@ describe("Build Greenwood With: ", function () {
       let pageFunctions;
 
       before(async function () {
-        pageFunctions = (
-          await glob.promise(fileURLToPath(new URL("./*.zip", netlifyFunctionsOutputUrl)))
-        ).filter((zipFile) => path.basename(zipFile).startsWith("post"));
+        pageFunctions = (await Array.fromAsync(glob("./*.zip", { cwd: netlifyFunctionsOutputUrl })))
+          .map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file))
+          .filter((zipFile) => path.basename(zipFile).startsWith("post"));
       });
 
       it("should output one SSR page as a serverless function zip file", function () {
@@ -586,9 +591,9 @@ describe("Build Greenwood With: ", function () {
       let pageFunctions;
 
       before(async function () {
-        pageFunctions = (
-          await glob.promise(fileURLToPath(new URL("./*.zip", netlifyFunctionsOutputUrl)))
-        ).filter((zipFile) => path.basename(zipFile).startsWith("blog-index"));
+        pageFunctions = (await Array.fromAsync(glob("./*.zip", { cwd: netlifyFunctionsOutputUrl })))
+          .map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file))
+          .filter((zipFile) => path.basename(zipFile).startsWith("blog-index"));
       });
 
       it("should output one SSR page as a serverless function zip file", function () {
@@ -629,9 +634,9 @@ describe("Build Greenwood With: ", function () {
       let pageFunctions;
 
       before(async function () {
-        pageFunctions = (
-          await glob.promise(fileURLToPath(new URL("./*.zip", netlifyFunctionsOutputUrl)))
-        ).filter((zipFile) => path.basename(zipFile).startsWith("blog-first-post"));
+        pageFunctions = (await Array.fromAsync(glob("./*.zip", { cwd: netlifyFunctionsOutputUrl })))
+          .map((file) => path.join(fileURLToPath(netlifyFunctionsOutputUrl), file))
+          .filter((zipFile) => path.basename(zipFile).startsWith("blog-first-post"));
       });
 
       it("should output one SSR page as a serverless function zip file", function () {

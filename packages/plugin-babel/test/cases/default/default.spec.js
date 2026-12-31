@@ -26,12 +26,10 @@
  *
  */
 import { expect } from "chai";
-import fs from "node:fs";
-import glob from "glob-promise";
+import fs, { globSync } from "node:fs";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Default Babel configuration";
@@ -57,8 +55,8 @@ describe("Build Greenwood With: ", function () {
     describe("Babel should process JavaScript that reference private class members / methods", function () {
       it("should output correctly processed JavaScript without private members", function () {
         const expectedJavaScript = "#x";
-        const jsFiles = glob.sync(fileURLToPath(new URL("*.js", this.context.publicDir)));
-        const javascript = fs.readFileSync(jsFiles[0], "utf-8");
+        const jsFiles = globSync("*.js", { cwd: this.context.publicDir });
+        const javascript = fs.readFileSync(new URL(jsFiles[0], this.context.publicDir), "utf-8");
 
         expect(jsFiles.length).to.equal(1);
         expect(javascript).to.not.contain(expectedJavaScript);

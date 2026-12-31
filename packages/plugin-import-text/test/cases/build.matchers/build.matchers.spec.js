@@ -29,11 +29,10 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Import Text Plugin with matchers configuration";
@@ -60,7 +59,7 @@ describe("Build Greenwood With: ", function () {
       let scripts;
 
       before(async function () {
-        scripts = await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir)));
+        scripts = await Array.fromAsync(glob("*.js", { cwd: this.context.publicDir }));
       });
 
       it("should contain one (CSS-in) JavaScript file in the output directory", function () {
@@ -68,7 +67,7 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should bundle spectrum-base.css as a string in main.js", function () {
-        const contents = fs.readFileSync(scripts[0], "utf-8");
+        const contents = fs.readFileSync(new URL(scripts[0], this.context.publicDir), "utf-8");
 
         expect(contents).to.match(/console\.log\(\{css:["'].*--spectrum-body-m-text-color/);
       });

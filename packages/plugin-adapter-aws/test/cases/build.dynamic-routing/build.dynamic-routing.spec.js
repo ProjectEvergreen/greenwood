@@ -31,12 +31,10 @@
  *       title.js # has staticExport = true
  */
 import { expect } from "chai";
-import fs from "node:fs/promises";
-import glob from "glob-promise";
+import fs, { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "AWS Adapter plugin output";
@@ -66,8 +64,8 @@ describe("Build Greenwood With: ", function () {
       let routeFolders;
 
       before(async function () {
-        functionFolders = await glob.promise(fileURLToPath(new URL("./api/*", awsOutputFolder)));
-        routeFolders = await glob.promise(fileURLToPath(new URL("./routes/*", awsOutputFolder)));
+        functionFolders = await Array.fromAsync(glob("./api/*", { cwd: awsOutputFolder }));
+        routeFolders = await Array.fromAsync(glob("./routes/*", { cwd: awsOutputFolder }));
       });
 
       it("should output the expected number of serverless function output folders for SSR pages", function () {
@@ -81,7 +79,7 @@ describe("Build Greenwood With: ", function () {
       it("should output the expected package.json for each serverless function", async function () {
         for (const folder of [...functionFolders, ...routeFolders]) {
           const packageJson = await fs.readFile(
-            new URL("./package.json", `file://${folder}/`),
+            new URL(`${folder}/package.json`, awsOutputFolder),
             "utf-8",
           );
 
@@ -95,8 +93,8 @@ describe("Build Greenwood With: ", function () {
       let staticPathsRouteFolders;
 
       before(async function () {
-        staticPathsRouteFolders = await glob.promise(
-          fileURLToPath(new URL("./routes/artists*", awsOutputFolder)),
+        staticPathsRouteFolders = await Array.fromAsync(
+          glob("./routes/artists*", { cwd: awsOutputFolder }),
         );
       });
 

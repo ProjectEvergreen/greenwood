@@ -18,7 +18,7 @@
  *
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
@@ -50,13 +50,13 @@ describe("Build Greenwood With: ", function () {
     describe("it should have the expected files in the output directory", function () {
       it("should output no javascript files", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir))),
+          await Array.fromAsync(glob("*.js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(0);
       });
 
       it("should output no css files", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("*.css", this.context.publicDir))),
+          await Array.fromAsync(glob("*.css", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(0);
       });
     });
