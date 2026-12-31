@@ -387,6 +387,7 @@ Greenwood uses Lerna to version all packages together.  Our [Lerna configuration
 1. Open the release PR created by GitHub Actions.  If GitHub prompts you to select **Approve workflows to run**, this [allows the workflows to start](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow) and is separate from approving the PR.
 1. Have a maintainer check the npm dist-tag and review the full diff.  Only package versions, the version in `lerna.json` and CLI peer ranges should change.  Once the maintainer approves the PR and the required checks pass, **merging into `master` authorizes publication.**
 1. Check the **Publish** run in Actions.  It validates the merged changes, tags the merged commit, publishes missing versions via Lerna and verifies the public packages and their npm dist-tags.
+1. Open the **Review and edit draft release notes** link in the run summary or at the end of the **Draft release notes** job log.  Add an overview, review the changes and edit or remove the placeholders.  If npm verification warned about availability, confirm the outstanding packages are available before selecting **Publish release** on GitHub.
 
 | Bump | Example | npm dist-tag |
 | --- | --- | --- |
@@ -397,6 +398,10 @@ Greenwood uses Lerna to version all packages together.  Our [Lerna configuration
 | `major` | `0.36.1` → `1.0.0` | `latest` |
 
 [Prepare Release](./.github/workflows/prepare-release.yml) runs Lerna's fixed version bump.  The root `version` hook sets each plugin's `@greenwood/cli` peer to the current alpha (e.g. `^0.36.0-alpha.1`) or the stable minor floor (e.g. `^0.36.0` for `0.36.1`).  Development dependencies stay on `workspace:*`.
+
+GitHub [groups the changes by PR label](./.github/release.yml).  Apply the `breaking` label to the PR to list it under **Changelog → Breaking Changes**.  Use the separate **Breaking Changes** section to explain who is affected and how to migrate.
+
+Alpha drafts are marked as pre-releases and compare against the previous alpha of the same version, or the previous stable tag for the first alpha.  Stable drafts compare against the previous stable tag to include the entire alpha cycle.
 
 CI skips testing on PRs opened by `github-actions[bot]` from this repository's `release/v*` branches into `master` because the initializer's installation tests need a published CLI.  The [Node CI](./.github/workflows/ci.yml) and [Deno CI](./.github/workflows/ci-deno.yml) checks still run and pass when the test matrices are skipped.  Prepare Release validates the changes before opening the PR.  Publish checks the merged changes again before tagging or publishing.  Keep unrelated edits in separate PRs so they get full CI coverage.
 
@@ -424,6 +429,8 @@ Use [npm staged publishing](https://docs.npmjs.com/staged-publishing/) once to r
 > _If **Publish** stopped with a 404, confirm the package name is correct and the package is missing from npm.  Stage the package from the commit on `master` immediately before the release PR merged.  Configure trusted publishing, immediately reject the staged version and verify the placeholder as described above.  Then [re-run all jobs on the original Publish run](#recovering-a-release)._
 
 ### Recovering a Release
+
+If only **Draft release notes** fails, re-run that job in the original **Publish** run to retry without publishing to npm again.  Retries link to an existing draft or published release without overwriting edits.
 
 If preparation fails, check the workflow logs before retrying.  If publishing fails partway through, fix the cause and **re-run all jobs on the original [Publish](./.github/workflows/publish.yml) run**.  The tag must still point to the same commit.  `lerna publish from-package` skips versions already published.  If verification reports an incorrect dist-tag, check npm before retrying as skipping a version also leaves its tags unchanged.
 
