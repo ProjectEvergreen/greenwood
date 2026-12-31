@@ -24,7 +24,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
@@ -56,9 +56,9 @@ describe("Build Greenwood With: ", function () {
 
       before(async function () {
         dom = await JSDOM.fromFile(fileURLToPath(new URL("index.html", this.context.publicDir)));
-        jsFiles = await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir)));
-        cssFiles = await glob.promise(
-          fileURLToPath(new URL("styles/theme.*.css", this.context.publicDir)),
+        jsFiles = await Array.fromAsync(glob("*.js", { cwd: this.context.publicDir }));
+        cssFiles = await Array.fromAsync(
+          glob("styles/theme.*.css", { cwd: this.context.publicDir }),
         );
       });
 
@@ -68,7 +68,7 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should output the contents of the JavaScript file un-minified", function () {
-          const js = fs.readFileSync(jsFiles[0], "utf-8");
+          const js = fs.readFileSync(new URL(jsFiles[0], this.context.publicDir), "utf-8");
 
           expect(js).to.contain(
             'class HeaderComponent extends HTMLElement {\n  constructor() {\n    super();\n\n    this.root = this.attachShadow({ mode: "open" });\n    this.root.innerHTML = `\n      <header>This is the header component.</header>\n    `;\n  }\n}\n\ncustomElements.define("app-header", HeaderComponent);',
@@ -76,12 +76,7 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should have the expected <script> tag in the <head>", function () {
-          const src = jsFiles[0].replace(
-            fileURLToPath(this.context.publicDir)
-              .replace(/[/\\]$/, "")
-              .replace(/\\/g, "/"),
-            "",
-          );
+          const src = `/${jsFiles[0].replace(/\\/g, "/")}`;
           const scriptTags = Array.from(
             dom.window.document.querySelectorAll('head script[type="module"]'),
           ).filter((tag) => tag.getAttribute("src") === src);
@@ -90,12 +85,7 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should have the expected preload <script> tag in the <head>", function () {
-          const src = jsFiles[0].replace(
-            fileURLToPath(this.context.publicDir)
-              .replace(/[/\\]$/, "")
-              .replace(/\\/g, "/"),
-            "",
-          );
+          const src = `/${jsFiles[0].replace(/\\/g, "/")}`;
           const scriptPreloadTags = Array.from(
             dom.window.document.querySelectorAll('head link[as="script"]'),
           );
@@ -117,7 +107,7 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should output the contents of the one CSS file", function () {
-          const css = fs.readFileSync(cssFiles[0], "utf-8");
+          const css = fs.readFileSync(new URL(cssFiles[0], this.context.publicDir), "utf-8");
 
           expect(css).to.contain(
             '{\n  margin: 0;\n  padding: 0;\n  font-family: "Comic Sans", sans-serif;\n}',
@@ -125,12 +115,7 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should have the expected preload <link> tag in the <head>", function () {
-          const href = cssFiles[0].replace(
-            fileURLToPath(this.context.publicDir)
-              .replace(/[/\\]$/, "")
-              .replace(/\\/g, "/"),
-            "",
-          );
+          const href = `/${cssFiles[0].replace(/\\/g, "/")}`;
           const linkPreloadTags = Array.from(
             dom.window.document.querySelectorAll('head link[as="style"]'),
           );
@@ -140,12 +125,7 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should have the expected <link> tag href  for theme.css", function () {
-          const href = cssFiles[0].replace(
-            fileURLToPath(this.context.publicDir)
-              .replace(/[/\\]$/, "")
-              .replace(/\\/g, "/"),
-            "",
-          );
+          const href = `/${cssFiles[0].replace(/\\/g, "/")}`;
           const linkTags = Array.from(
             dom.window.document.querySelectorAll('head link[rel="stylesheet"]'),
           ).filter((tag) => tag.getAttribute("href") === href);

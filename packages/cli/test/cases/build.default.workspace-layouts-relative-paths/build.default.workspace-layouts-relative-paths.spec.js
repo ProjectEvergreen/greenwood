@@ -32,7 +32,7 @@
  *     page.html
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -66,8 +66,8 @@ describe("Build Greenwood With: ", function () {
       let scriptFiles;
 
       before(async function () {
-        cssFiles = await glob(fileURLToPath(new URL("**/**/*.css", this.context.publicDir)));
-        scriptFiles = await glob(fileURLToPath(new URL("**/**/*.js", this.context.publicDir)));
+        cssFiles = await Array.fromAsync(glob("**/**/*.css", { cwd: this.context.publicDir }));
+        scriptFiles = await Array.fromAsync(glob("**/**/*.js", { cwd: this.context.publicDir }));
       });
 
       describe("common styles and scripts file output", function () {
@@ -76,20 +76,20 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should emit one javascript file for the header", function () {
-          const header = scriptFiles.filter((file) => file.indexOf("/header") >= 0);
+          const header = scriptFiles.filter((file) => file.indexOf("header") >= 0);
 
           expect(header.length).to.be.equal(1);
         });
 
         it("should emit one javascript file for the footer", function () {
-          const footer = scriptFiles.filter((file) => file.indexOf("/footer") >= 0);
+          const footer = scriptFiles.filter((file) => file.indexOf("footer") >= 0);
 
           expect(footer.length).to.be.equal(1);
         });
 
         it("should emit four CSS files for styles and assets/", function () {
-          const styles = cssFiles.filter((file) => file.indexOf("/styles") >= 0);
-          const assets = cssFiles.filter((file) => file.indexOf("/assets") >= 0);
+          const styles = cssFiles.filter((file) => file.indexOf("styles") >= 0);
+          const assets = cssFiles.filter((file) => file.indexOf("assets") >= 0);
 
           expect(cssFiles.length).to.be.equal(4);
           expect(styles.length).to.be.equal(3);
@@ -176,7 +176,7 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should emit one javascript file for the greeting component from frontmatter import", function () {
-          const greeting = scriptFiles.filter((file) => file.indexOf("/greeting") >= 0);
+          const greeting = scriptFiles.filter((file) => file.indexOf("greeting") >= 0);
 
           expect(greeting.length).to.be.equal(1);
         });

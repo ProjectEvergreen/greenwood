@@ -18,11 +18,10 @@
  *   sitemap.xml
  */
 import { expect } from "chai";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Default Greenwood Configuration and Workspace with common meta file";
@@ -49,7 +48,7 @@ describe("Build Greenwood With: ", function () {
       let favicons;
 
       before(async function () {
-        favicons = await glob(fileURLToPath(new URL("*.ico", this.context.publicDir)));
+        favicons = await Array.fromAsync(glob("*.ico", { cwd: this.context.publicDir }));
       });
 
       it("should have one favicon file in the output directory", function () {
@@ -61,7 +60,7 @@ describe("Build Greenwood With: ", function () {
       let robots;
 
       before(async function () {
-        robots = await glob(fileURLToPath(new URL("*.txt", this.context.publicDir)));
+        robots = await Array.fromAsync(glob("*.txt", { cwd: this.context.publicDir }));
       });
 
       it("should have one robots file in the output directory", function () {
@@ -73,7 +72,7 @@ describe("Build Greenwood With: ", function () {
       let sitemaps;
 
       before(async function () {
-        sitemaps = await glob(fileURLToPath(new URL("sitemap.xml", this.context.publicDir)));
+        sitemaps = await Array.fromAsync(glob("sitemap.xml", { cwd: this.context.publicDir }));
       });
 
       it("should have one sitemap.xml file in the output directory", function () {

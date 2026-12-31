@@ -29,8 +29,7 @@
  *     main.js
  */
 import { expect } from "chai";
-import fs from "node:fs/promises";
-import glob from "glob-promise";
+import fs, { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { getOutputTeardownFiles, HASH_REGEX } from "../../../../../test/utils.js";
@@ -106,7 +105,7 @@ describe("Build Greenwood With: ", function () {
 
       it("should contain the expected number of javascript files in the output directory", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir))),
+          await Array.fromAsync(glob("*.js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(3);
       });
 

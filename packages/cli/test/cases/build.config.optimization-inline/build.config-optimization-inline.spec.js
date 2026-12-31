@@ -27,8 +27,8 @@
  *     theme.css
  */
 import { expect } from "chai";
-import fs from "node:fs/promises";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
+import fs from "node:fs";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
@@ -82,8 +82,8 @@ describe("Build Greenwood With: ", function () {
         });
 
         it("should contain no Javascript files in the output directory", async function () {
-          const jsFiles = await glob.promise(
-            fileURLToPath(new URL("**/**/*.js", this.context.publicDir)),
+          const jsFiles = await Array.fromAsync(
+            glob("**/**/*.js", { cwd: this.context.publicDir }),
           );
 
           expect(jsFiles).to.have.lengthOf(0);
@@ -157,7 +157,9 @@ describe("Build Greenwood With: ", function () {
           );
           const url = script.textContent.match(/\/\/# sourceMappingURL=(\S+)\s*$/)[1];
           const { pathname } = new URL(url, "http://localhost/blog/");
-          const map = JSON.parse(await fs.readFile(new URL(`.${pathname}`, publicDir), "utf-8"));
+          const map = JSON.parse(
+            await fs.promises.readFile(new URL(`.${pathname}`, publicDir), "utf-8"),
+          );
 
           return map.sourcesContent.join("");
         }
@@ -181,8 +183,8 @@ describe("Build Greenwood With: ", function () {
 
       describe("<link> tags as <style> tags and file output", function () {
         it("should contain no CSS files in the output directory", async function () {
-          const cssFiles = await glob.promise(
-            fileURLToPath(new URL("**/**/*.css", this.context.publicDir)),
+          const cssFiles = await Array.fromAsync(
+            glob("**/**/*.css", { cwd: this.context.publicDir }),
           );
 
           expect(cssFiles).to.have.lengthOf(0);

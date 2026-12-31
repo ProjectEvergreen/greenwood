@@ -36,8 +36,7 @@
  */
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
-import fs from "node:fs/promises";
-import glob from "glob-promise";
+import fs, { glob } from "node:fs/promises";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
 import { Runner } from "gallinago";
@@ -70,7 +69,7 @@ describe("Build Greenwood With: ", function () {
       let dom;
 
       before(async function () {
-        pages = await glob(fileURLToPath(new URL("about/index.html", publicDir)));
+        pages = await Array.fromAsync(glob("about/index.html", { cwd: publicDir }));
         dom = await JSDOM.fromFile(
           fileURLToPath(new URL("about/index.html", this.context.publicDir)),
         );
@@ -104,10 +103,10 @@ describe("Build Greenwood With: ", function () {
         fixtureData = JSON.parse(
           await fs.readFile(new URL("./data.json", import.meta.url), "utf-8"),
         );
-        pages = await glob(fileURLToPath(new URL("artists/**/index.html", publicDir)));
+        pages = (await Array.fromAsync(glob("artists/**/index.html", { cwd: publicDir }))).sort();
         doms = await Promise.all(
           pages.map(async (path) => {
-            return JSDOM.fromFile(path);
+            return JSDOM.fromFile(fileURLToPath(new URL(path, publicDir)));
           }),
         );
       });

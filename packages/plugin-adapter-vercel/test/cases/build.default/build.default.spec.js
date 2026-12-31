@@ -45,14 +45,11 @@
  *     message.txt
  */
 import { expect } from "chai";
-import fs from "node:fs/promises";
-import glob from "glob-promise";
+import fs, { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { checkResourceExists } from "../../../../cli/src/lib/resource-utils.js";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
 describe("Build Greenwood With: ", function () {
   const LABEL = "Vercel Adapter plugin output";
   const cliUrl = new URL("../../../../cli/src/bin.js", import.meta.url);
@@ -81,8 +78,8 @@ describe("Build Greenwood With: ", function () {
 
       before(async function () {
         configFile = await fs.readFile(new URL("./config.json", vercelOutputFolder), "utf-8");
-        functionFolders = await glob.promise(
-          fileURLToPath(new URL("./**/*.func", vercelFunctionsOutputUrl)),
+        functionFolders = await Array.fromAsync(
+          glob("./**/*.func", { cwd: vercelFunctionsOutputUrl }),
         );
       });
 
@@ -97,7 +94,7 @@ describe("Build Greenwood With: ", function () {
       it("should output the expected package.json for each serverless function", async function () {
         for (const folder of functionFolders) {
           const packageJson = await fs.readFile(
-            new URL("./package.json", pathToFileURL(`${folder}/`)),
+            new URL(`${folder}/package.json`, vercelFunctionsOutputUrl),
             "utf-8",
           );
 
@@ -108,7 +105,7 @@ describe("Build Greenwood With: ", function () {
       it("should output the expected .vc-config.json for each serverless function", async function () {
         for (const folder of functionFolders) {
           const vcConfig = await fs.readFile(
-            new URL("./.vc-config.json", pathToFileURL(`${folder}/`)),
+            new URL(`${folder}/.vc-config.json`, vercelFunctionsOutputUrl),
             "utf-8",
           );
 
@@ -121,14 +118,17 @@ describe("Build Greenwood With: ", function () {
 
     describe("Static directory output", function () {
       it("should return the expected response when the serverless adapter entry point handler is invoked", async function () {
-        const publicFiles = await glob.promise(fileURLToPath(new URL("public/**/**", outputUrl)));
+        const publicFiles = await Array.fromAsync(glob("public/**/**", { cwd: outputUrl }));
 
         for (const file of publicFiles) {
-          const buildOutputDestination = file.replace(
-            fileURLToPath(new URL("public", outputUrl)),
-            fileURLToPath(new URL("static", vercelOutputFolder)),
+          const buildOutputDestination = new URL(
+            file
+              .split(String.fromCharCode(92))
+              .join("/")
+              .replace(/^public(?=\/|$)/, "static"),
+            vercelOutputFolder,
           );
-          const itExists = await checkResourceExists(pathToFileURL(buildOutputDestination));
+          const itExists = await checkResourceExists(buildOutputDestination);
 
           expect(itExists).to.be.equal(true);
         }
@@ -173,8 +173,8 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should not have a shared asset for the card component", async () => {
-        const assets = await glob.promise(
-          fileURLToPath(new URL("./api/greeting.func/*", vercelFunctionsOutputUrl)),
+        const assets = await Array.fromAsync(
+          glob("./api/greeting.func/*", { cwd: vercelFunctionsOutputUrl }),
         );
         const exists = assets.find((asset) => {
           const name = asset.split("/").pop();
@@ -257,8 +257,8 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have a route chunk", async () => {
-        const chunks = await glob.promise(
-          fileURLToPath(new URL("./api/fragment.func/fragment.*.js", vercelFunctionsOutputUrl)),
+        const chunks = await Array.fromAsync(
+          glob("./api/fragment.func/fragment.*.js", { cwd: vercelFunctionsOutputUrl }),
         );
 
         expect(chunks.length).to.equal(1);

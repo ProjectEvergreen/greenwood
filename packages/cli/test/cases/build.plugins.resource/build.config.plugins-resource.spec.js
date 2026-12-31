@@ -31,10 +31,9 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Custom FooResource Plugin and Default Workspace";
@@ -59,7 +58,7 @@ describe("Build Greenwood With: ", function () {
       let files;
 
       before(async function () {
-        files = await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir)));
+        files = await Array.fromAsync(glob("*.js", { cwd: this.context.publicDir }));
       });
 
       it("should have the expected JavaScript equivalent file in the output directory", function () {
@@ -67,7 +66,7 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have expected text from from my-other-custom-file.foo in the script output file", function () {
-        const contents = fs.readFileSync(files[0], "utf-8");
+        const contents = fs.readFileSync(new URL(files[0], this.context.publicDir), "utf-8");
 
         expect(contents).to.contain("hello from some-other-custom-file.foo!");
       });

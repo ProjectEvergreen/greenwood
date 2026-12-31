@@ -35,7 +35,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import path from "node:path";
 import { runSmokeTest } from "../../../../../test/smoke-test.js";
@@ -117,8 +117,11 @@ describe("Build Greenwood With: ", function () {
 
       describe("<script> tag and preloading", function () {
         it("should bundle the JavaScript import alias into one output file", async function () {
-          const files = await glob.promise(fileURLToPath(new URL("*.js", this.context.publicDir)));
-          const contents = await fs.promises.readFile(files[0], "utf-8");
+          const files = await Array.fromAsync(glob("*.js", { cwd: this.context.publicDir }));
+          const contents = await fs.promises.readFile(
+            new URL(files[0], this.context.publicDir),
+            "utf-8",
+          );
 
           expect(files).to.have.lengthOf(1);
           expect(contents).to.contain("This is the header component.");
@@ -145,8 +148,8 @@ describe("Build Greenwood With: ", function () {
 
       describe("<link> tag and preloading", function () {
         it("should preserve replacement tokens in the emitted stylesheet filename", async function () {
-          const styles = await glob.promise(
-            fileURLToPath(new URL("styles/main-*.css", this.context.publicDir)),
+          const styles = await Array.fromAsync(
+            glob("styles/main-*.css", { cwd: this.context.publicDir }),
           );
 
           expect(styles).to.have.lengthOf(1);
@@ -178,10 +181,13 @@ describe("Build Greenwood With: ", function () {
         // test custom CSS bundling
         // https://github.com/ProjectEvergreen/greenwood/issues/1885
         it("should have the expect preload CSS content in the file", async function () {
-          const cssFiles = await glob.promise(
-            fileURLToPath(new URL("styles/*.css", this.context.publicDir)),
+          const cssFiles = await Array.fromAsync(
+            glob("styles/*.css", { cwd: this.context.publicDir }),
           );
-          const customCss = await fs.promises.readFile(cssFiles[0], "utf-8");
+          const customCss = await fs.promises.readFile(
+            new URL(cssFiles[0], this.context.publicDir),
+            "utf-8",
+          );
 
           expect(cssFiles.length).to.be.equal(1);
           const regex = HASH_REGEX.replace("{8}", "{8,10}");
@@ -231,8 +237,8 @@ describe("Build Greenwood With: ", function () {
 
           it("should have the expected @font-face file from node_modules copied into the output directory", async function () {
             expect(
-              await glob.promise(
-                path.join(fileURLToPath(this.context.publicDir), `${fontPath}/*.woff2`),
+              await Array.fromAsync(
+                glob(path.join(`${fontPath}/*.woff2`), { cwd: this.context.publicDir }),
               ),
             ).to.have.lengthOf(1);
           });
@@ -251,15 +257,18 @@ describe("Build Greenwood With: ", function () {
 
           it("should have the expected background image from the user's workspace the output directory", async function () {
             expect(
-              await glob.promise(path.join(fileURLToPath(this.context.publicDir), imagePath)),
+              await Array.fromAsync(glob(path.join(imagePath), { cwd: this.context.publicDir })),
             ).to.have.lengthOf(1);
           });
 
           it("should have the expected @font-face file bundle path in the referenced <style> tag in index.html", async function () {
-            const mainCss = await glob.promise(
-              fileURLToPath(new URL("styles/main-*.css", this.context.publicDir)),
+            const mainCss = await Array.fromAsync(
+              glob("styles/main-*.css", { cwd: this.context.publicDir }),
             );
-            const contents = await fs.promises.readFile(mainCss[0], "utf-8");
+            const contents = await fs.promises.readFile(
+              new URL(mainCss[0], this.context.publicDir),
+              "utf-8",
+            );
 
             expect(contents.replace(/\s+/g, "")).to.match(
               new RegExp(
@@ -274,8 +283,8 @@ describe("Build Greenwood With: ", function () {
 
           // https://github.com/ProjectEvergreen/greenwood/issues/1891
           it("should minify the $= selector and reference the bundled image in the inline style", async function () {
-            const images = await glob.promise(
-              path.join(fileURLToPath(this.context.publicDir), imagePath),
+            const images = await Array.fromAsync(
+              glob(path.join(imagePath), { cwd: this.context.publicDir }),
             );
             const style = dom.window.document.querySelector("head style");
 
@@ -300,7 +309,7 @@ describe("Build Greenwood With: ", function () {
 
           it("should have the expected resource reference from the user's workspace in the output directory", async function () {
             expect(
-              await glob.promise(path.join(fileURLToPath(this.context.publicDir), resourcePath)),
+              await Array.fromAsync(glob(path.join(resourcePath), { cwd: this.context.publicDir })),
             ).to.have.lengthOf(1);
           });
         });

@@ -9,7 +9,7 @@
 import { fileURLToPath } from "node:url";
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import http from "node:http";
 import { JSDOM } from "jsdom";
 import { tagsMatch } from "./utils.js";
@@ -151,13 +151,13 @@ function publicDirectory(label) {
 
       it("should output one graph.json file", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("graph.json", this.context.publicDir))),
+          await Array.fromAsync(glob("graph.json", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
       });
 
       it("should not output any map files for HTML pages", async function () {
         expect(
-          await glob.promise(fileURLToPath(new URL("**/**/*.html.map", this.context.publicDir))),
+          await Array.fromAsync(glob("**/**/*.html.map", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(0);
       });
     });

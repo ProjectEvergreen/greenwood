@@ -23,7 +23,7 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
@@ -63,9 +63,11 @@ describe("Build Greenwood With: ", function () {
         aboutDom = await JSDOM.fromFile(
           fileURLToPath(new URL("about/index.html", this.context.publicDir)),
         );
-        pages = await glob(fileURLToPath(new URL("*.html", this.context.publicDir)));
-        partials = await glob(fileURLToPath(new URL("_routes/**/*.html", this.context.publicDir)));
-        routerFiles = await glob(fileURLToPath(new URL("router.*.js", this.context.publicDir)));
+        pages = await Array.fromAsync(glob("*.html", { cwd: this.context.publicDir }));
+        partials = await Array.fromAsync(
+          glob("_routes/**/*.html", { cwd: this.context.publicDir }),
+        );
+        routerFiles = await Array.fromAsync(glob("router.*.js", { cwd: this.context.publicDir }));
       });
 
       it("should have one <script> tag in the <head> for the router", function () {

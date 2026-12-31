@@ -40,10 +40,9 @@
  */
 import { expect } from "chai";
 import fs from "node:fs";
-import glob from "glob-promise";
+import { glob } from "node:fs/promises";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
-import { fileURLToPath } from "node:url";
 
 describe("Build Greenwood With: ", function () {
   const LABEL = "Custom Static and Dynamic Page Loaders";
@@ -68,11 +67,11 @@ describe("Build Greenwood With: ", function () {
       let homePage;
 
       before(async function () {
-        homePage = await glob.promise(fileURLToPath(new URL("index.html", this.context.publicDir)));
+        homePage = await Array.fromAsync(glob("index.html", { cwd: this.context.publicDir }));
       });
 
       it("should have expected text from from my-other-custom-file.foo in the script output file", function () {
-        const contents = fs.readFileSync(homePage[0], "utf-8");
+        const contents = fs.readFileSync(new URL(homePage[0], this.context.publicDir), "utf-8");
 
         expect(contents).to.contain("My Foo Website");
       });
@@ -82,8 +81,8 @@ describe("Build Greenwood With: ", function () {
       let aboutPage;
 
       before(async function () {
-        aboutPage = await glob.promise(
-          fileURLToPath(new URL("*about/index.html", this.context.publicDir)),
+        aboutPage = await Array.fromAsync(
+          glob("*about/index.html", { cwd: this.context.publicDir }),
         );
       });
 
@@ -92,7 +91,7 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have expected text from from my-other-custom-file.foo in the script output file", function () {
-        const contents = fs.readFileSync(aboutPage[0], "utf-8");
+        const contents = fs.readFileSync(new URL(aboutPage[0], this.context.publicDir), "utf-8");
 
         expect(contents).to.contain("Welcome to our About page!");
       });
@@ -102,8 +101,8 @@ describe("Build Greenwood With: ", function () {
       let contactPage;
 
       before(async function () {
-        contactPage = await glob.promise(
-          fileURLToPath(new URL("contact/index.html", this.context.publicDir)),
+        contactPage = await Array.fromAsync(
+          glob("contact/index.html", { cwd: this.context.publicDir }),
         );
       });
 
@@ -112,7 +111,7 @@ describe("Build Greenwood With: ", function () {
       });
 
       it("should have expected text from the output HTML file", function () {
-        const contents = fs.readFileSync(contactPage[0], "utf-8");
+        const contents = fs.readFileSync(new URL(contactPage[0], this.context.publicDir), "utf-8");
 
         expect(contents).to.contain("Welcome to our Contact page!");
       });
