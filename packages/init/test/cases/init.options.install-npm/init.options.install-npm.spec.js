@@ -3,7 +3,7 @@
  * Scaffold from minimal template and install dependencies with npm.
  *
  * User Result
- * Should scaffold from template and with lockfile.
+ * Should generate a lockfile and build the scaffolded project with the local CLI.
  *
  * User Command
  * npx @greenwood/init --name=my-app --install npm
@@ -55,12 +55,14 @@ describe("Initialize a new Greenwood project: ", function () {
         expect(fs.existsSync(new URL("package-lock.json", initOutputUrl))).to.be.true;
       });
 
-      it("should generate a .npmrc file with the expected contents", function () {
-        const npmrcUrl = new URL(".npmrc", initOutputUrl);
-        const contents = fs.readFileSync(npmrcUrl, "utf-8");
+      it("should install the CLI in the scaffolded project", function () {
+        const cliManifest = new URL("node_modules/@greenwood/cli/package.json", initOutputUrl);
 
-        expect(fs.existsSync(npmrcUrl)).to.be.true;
-        expect(contents).contains("legacy-peer-deps=true");
+        expect(fs.existsSync(cliManifest)).to.be.true;
+      });
+
+      it("should not generate a .npmrc file", function () {
+        expect(fs.existsSync(new URL(".npmrc", initOutputUrl))).to.be.false;
       });
     });
   });
