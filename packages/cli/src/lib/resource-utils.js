@@ -372,7 +372,9 @@ async function requestAsObject(_request) {
   let headers = Object.fromEntries(request.headers);
   let format;
 
-  if (contentType.includes("application/x-www-form-urlencoded")) {
+  if (request.body === null) {
+    format = null;
+  } else if (contentType.includes("application/x-www-form-urlencoded")) {
     const formData = await request.formData();
     const params = {};
 

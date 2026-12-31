@@ -436,34 +436,30 @@ async function getHybridServer(compilation) {
             : undefined;
         let html;
 
-        if (matchingRoute.isolation || isolationMode) {
-          // "faux" new Request here, a better way?
-          const request = await requestAsObject(new Request(url));
+        if (dynamicPage.isolation || isolationMode) {
+          const req = await requestAsObject(request);
+          const worker = new Worker(
+            new URL("../lib/ssr-route-worker-isolation-mode.js", import.meta.url),
+          );
 
-          await new Promise((resolve, reject) => {
-            const worker = new Worker(
-              new URL("../lib/ssr-route-worker-isolation-mode.js", import.meta.url),
-            );
-
-            worker.on("message", (result) => {
-              html = result;
-
-              resolve();
-            });
-            worker.on("error", reject);
-            worker.on("exit", (code) => {
-              if (code !== 0) {
+          try {
+            html = await new Promise((resolve, reject) => {
+              worker.once("message", resolve);
+              worker.once("error", reject);
+              worker.once("exit", (code) => {
                 reject(new Error(`Worker stopped with exit code ${code}`));
-              }
-            });
+              });
 
-            worker.postMessage({
-              routeModuleUrl: entryPointUrl.href,
-              request,
-              compilation: JSON.stringify(compilation),
-              params: params ? JSON.stringify(params) : params,
+              worker.postMessage({
+                routeModuleUrl: entryPointUrl.href,
+                request: req,
+                compilation: JSON.stringify(compilation),
+                params: params ? JSON.stringify(params) : params,
+              });
             });
-          });
+          } finally {
+            await worker.terminate();
+          }
         } else {
           // @ts-expect-error see https://github.com/microsoft/TypeScript/issues/42866
           const { handler } = await import(entryPointUrl);
