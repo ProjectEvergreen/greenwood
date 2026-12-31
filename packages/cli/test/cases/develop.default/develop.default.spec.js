@@ -957,6 +957,14 @@ describe("Develop Greenwood With: ", function () {
         expect(body).to.equal("Not Found");
         done();
       });
+
+      // https://github.com/ProjectEvergreen/greenwood/issues/1049
+      it("should return the default content type of a text response", function (done) {
+        expect(response.headers.get("content-type").toLowerCase()).to.equal(
+          "text/plain;charset=utf-8",
+        );
+        done();
+      });
     });
 
     describe("Develop command with API specific behaviors with a minimal response", function () {

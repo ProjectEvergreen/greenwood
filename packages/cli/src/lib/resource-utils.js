@@ -112,12 +112,12 @@ function mergeResponse(destination, source) {
   const statusText = source.statusText || destination.statusText;
 
   source.headers.forEach((value, key) => {
-    // TODO better way to handle Response automatically setting content-type
+    // a Response with a text body gets this content-type by default, so don't let it replace one that was already set
     // https://github.com/ProjectEvergreen/greenwood/issues/1049
     const isDefaultHeader =
       key.toLowerCase() === "content-type" && value === "text/plain;charset=UTF-8";
 
-    if (!isDefaultHeader) {
+    if (!isDefaultHeader || !headers.has("content-type")) {
       headers.set(key, value);
     }
   });
