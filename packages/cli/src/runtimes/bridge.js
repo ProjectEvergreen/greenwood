@@ -6,6 +6,7 @@ const DEFAULT_TIMEOUT = 30_000;
 // Carries the fact that Greenwood claimed a bare specifier from resolve() into load(). The marker
 // is internal to the bridge and is removed before the URL reaches Greenwood's resource plugins.
 const HANDLED_RESOLUTION_PARAM = "__greenwood";
+const JAVASCRIPT_EXTENSIONS_REGEX = /\.[cm]?[jt]sx?$/;
 const FALLBACK_LOAD_ERROR_CODES = new Set([
   "ERR_IMPORT_ATTRIBUTE_MISSING",
   "ERR_IMPORT_ATTRIBUTE_UNSUPPORTED",
@@ -113,7 +114,12 @@ function initializeSyncWorkerBridge(workerUrl, options = {}) {
       if (shouldDispatch && bridge.dispatch("resolve", url.href).shouldHandle) {
         // Preserve the resolved package metadata while marking the URL as owned by Greenwood. Some
         // runtimes otherwise validate the resolved file type before invoking Greenwood's load hook.
-        if (resolution && options.markHandledResolutions) {
+        // Keep JavaScript unmarked so its module URL matches the one a relative import resolves to.
+        if (
+          resolution &&
+          options.markHandledResolutions &&
+          !JAVASCRIPT_EXTENSIONS_REGEX.test(url.pathname)
+        ) {
           url.searchParams.set(HANDLED_RESOLUTION_PARAM, "");
         }
 

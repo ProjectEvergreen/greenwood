@@ -21,11 +21,13 @@
  *   pages/
  *    api/
  *      fragment.js
+ *      registry.js
  *     greeting.js
  * package.json
  */
 import { expect } from "chai";
 import { JSDOM } from "jsdom";
+import { getDependencyFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
 import { startServer, stopServer } from "../../../../../test/server.js";
 
@@ -45,7 +47,12 @@ describe("Develop Greenwood With: ", function () {
 
   describe(LABEL, function () {
     before(async function () {
-      await runner.setup(outputUrl);
+      const myRegistry = await getDependencyFiles(
+        new URL("./fixtures/my-registry/*", import.meta.url),
+        new URL("./node_modules/my-registry/", outputUrl),
+      );
+
+      await runner.setup(outputUrl, { setupFiles: myRegistry });
 
       hostname = await startServer(runner, cliUrl, "develop");
       this.context.hostname = hostname;
@@ -169,6 +176,25 @@ describe("Develop Greenwood With: ", function () {
         expect(image.getAttribute("href")).to.equal("/path/to/image.webp");
 
         done();
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/1984
+    describe("API Route importing the same package module by package specifier and relative path", function () {
+      let response = {};
+      let data;
+
+      before(async function () {
+        response = await fetch(`${hostname}/api/registry`);
+        data = await response.json();
+      });
+
+      it("should return a 200 status", function () {
+        expect(response.status).to.equal(200);
+      });
+
+      it("should share one instance of the module between both imports", function () {
+        expect(data.registered).to.equal(true);
       });
     });
   });
