@@ -13,9 +13,11 @@ export async function handler(request) {
   );
 
   return new Response(html, {
-    headers: new Headers({
-      "Content-Type": "text/html",
-    }),
+    headers: new Headers([
+      ["Content-Type", "text/html"],
+      ["Set-Cookie", "a=1; Expires=Wed, 21 Oct 2099 07:28:00 GMT"],
+      ["Set-Cookie", "b=2"],
+    ]),
     statusText: "SUCCESS!!!",
   });
 }
