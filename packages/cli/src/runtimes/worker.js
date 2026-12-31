@@ -5,7 +5,8 @@ const WORKER_IMPORTS_KEY = "@greenwood/worker-imports";
 /**
  * Starts runtime-specific imports inside a route worker.
  *
- * Deno publishes its registration URL in worker environment data; its preloads do not reach workers.
+ * Bun and Deno publish registration URLs in worker environment data because preloads do not reach workers.
+ * https://github.com/ProjectEvergreen/greenwood/discussions/1980
  * https://github.com/ProjectEvergreen/greenwood/discussions/1810
  */
 async function initializeWorkerImports() {

@@ -14,6 +14,7 @@ To contribute to the project, you'll want to follow these steps:
 1. Install the [Node.js](https://nodejs.org) version in [_.nvmrc_](./.nvmrc). If you use [NVM](https://github.com/nvm-sh/nvm), run `nvm install` and `nvm use`
 1. Install [pnpm](https://pnpm.io/installation) using the version pinned in the `packageManager` field of the root [_package.json_](./package.json)
 1. Install [Yarn Classic (1.x)](https://classic.yarnpkg.com/) and make sure `yarn` is on your `PATH` for the `@greenwood/init` test that installs a scaffolded project with Yarn
+1. Install the latest stable [Bun](https://bun.com/) (1.5.0 or newer) to run the Bun test suites
 1. Install [Deno](https://deno.com/) `^2.9.3` to run the Deno test suites
 1. Run `pnpm install`
 1. On Windows, run `pnpm exec puppeteer browsers install chrome`
@@ -101,6 +102,13 @@ To run tests in watch mode, use:
 
 ```shell
 $ pnpm run test:tdd
+```
+
+Run the Bun suites from the repository root. Both run Mocha serially because [its parallel workers can stall under Bun](https://github.com/ProjectEvergreen/greenwood/discussions/1980). The second command preloads Greenwood's resource plugins and includes the custom loader cases.
+
+```shell
+$ bun run test:bun
+$ bun run test:loaders:bun
 ```
 
 Run the Deno suites with the following commands.

@@ -44,7 +44,8 @@ function prefixNodeBuiltins() {
     resolveId(id) {
       if (!id.startsWith("node:") && NODE_BUILTINS.has(id)) {
         return {
-          id: `node:${id}`,
+          // Bun also lists "bun" and "bun:*" in builtinModules.
+          id: id === "bun" || id.startsWith("bun:") ? id : `node:${id}`,
           external: true,
         };
       }

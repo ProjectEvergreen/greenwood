@@ -45,6 +45,7 @@ describe("Build Greenwood With: Cloudflare adapter and global route isolation", 
   const functionsDir = new URL("./functions/", import.meta.url);
   let runner;
   let runtime;
+  let hostname;
 
   before(async function () {
     runner = new Runner();
@@ -85,7 +86,9 @@ describe("Build Greenwood With: Cloudflare adapter and global route isolation", 
         },
       ],
     });
-    await runtime.ready;
+    // Bun's fetch does not use Miniflare's Undici dispatcher. Target the actual worker origin.
+    // https://github.com/ProjectEvergreen/greenwood/discussions/1980
+    hostname = (await runtime.ready).origin;
   });
 
   it("should read JSONC Wrangler compatibility settings when packaging isolated SSR and API routes", async function () {
@@ -118,7 +121,7 @@ describe("Build Greenwood With: Cloudflare adapter and global route isolation", 
       ["second", "Second page"],
       ["first", "First page"],
     ]) {
-      const response = await runtime.dispatchFetch(`http://localhost/${route}/`);
+      const response = await runtime.dispatchFetch(`${hostname}/${route}/`);
       const dom = new JSDOM(await response.text());
       const card = dom.window.document.querySelector("app-cloudflare-isolated");
 
@@ -134,7 +137,7 @@ describe("Build Greenwood With: Cloudflare adapter and global route isolation", 
   });
 
   it("should preserve a JSON POST body, path parameters, status, and headers for an isolated API route", async function () {
-    const response = await runtime.dispatchFetch("http://localhost/api/product/42", {
+    const response = await runtime.dispatchFetch(`${hostname}/api/product/42`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: "Greenwood" }),
@@ -152,7 +155,7 @@ describe("Build Greenwood With: Cloudflare adapter and global route isolation", 
 
   it("should reset module state for each isolated API route request", async function () {
     for (let index = 0; index < 2; index++) {
-      const response = await runtime.dispatchFetch("http://localhost/api/product/99");
+      const response = await runtime.dispatchFetch(`${hostname}/api/product/99`);
       expect(response.status).to.equal(201);
       expect(await response.json()).to.deep.equal({
         id: "99",
@@ -166,7 +169,7 @@ describe("Build Greenwood With: Cloudflare adapter and global route isolation", 
   it("should preserve multipart form data and a streaming response for an isolated API route", async function () {
     const body = new WorkerFormData();
     body.set("name", "Greenwood");
-    const response = await runtime.dispatchFetch("http://localhost/api/submit-form-data", {
+    const response = await runtime.dispatchFetch(`${hostname}/api/submit-form-data`, {
       method: "POST",
       body,
     });
@@ -192,13 +195,13 @@ describe("Build Greenwood With: Cloudflare adapter and global route isolation", 
   });
 
   it("should return 404 for an unmatched API route with isolation enabled", async function () {
-    const response = await runtime.dispatchFetch("http://localhost/api/missing");
+    const response = await runtime.dispatchFetch(`${hostname}/api/missing`);
     expect(response.status).to.equal(404);
     expect(await response.text()).to.equal("Not Found");
   });
 
   it("should forward a static request to the asset binding named in Wrangler with isolation enabled", async function () {
-    const response = await runtime.dispatchFetch("http://localhost/about/");
+    const response = await runtime.dispatchFetch(`${hostname}/about/`);
     expect(response.status).to.equal(200);
     expect(response.headers.get("x-static")).to.equal("true");
     expect(await response.text()).to.equal("Static asset");

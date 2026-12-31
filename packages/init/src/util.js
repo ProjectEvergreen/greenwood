@@ -33,12 +33,16 @@ function setupPackageJson(outputDirUrl, { name, version, packageManager }) {
   json.version = "0.1.0";
   json.type = "module";
   json.scripts =
-    // for Deno, we need to add the appropriate permissions to the Greenwood commands
-    packageManager === "deno"
+    packageManager === "deno" || packageManager === "bun"
       ? Object.fromEntries(
           Object.entries(pkgJson.scripts).map(([name, script]) => {
             if (!script.startsWith("greenwood ")) {
               return [name, script];
+            }
+
+            // Override the CLI's Node shebang even when both runtimes are installed.
+            if (packageManager === "bun") {
+              return [name, `bun --bun ${script}`];
             }
 
             const command = script.slice("greenwood ".length);
@@ -93,7 +97,8 @@ function installDependencies(outputDirUrl, packageManager) {
   console.log(`installing dependencies using => ${packageManager}...`);
 
   const isWindows = os.platform() === "win32";
-  const options = packageManager === "deno" ? [] : ["--loglevel", "error"];
+  const nativeRuntime = packageManager === "deno" || packageManager === "bun";
+  const options = nativeRuntime ? [] : ["--loglevel", "error"];
   const args = ["install", ...options];
   const spawnOptions = { stdio: "inherit", cwd: outputDirUrl };
   let npmrcContents = "";
@@ -118,9 +123,8 @@ function installDependencies(outputDirUrl, packageManager) {
     fs.writeFileSync(new URL("./.npmrc", outputDirUrl), npmrcContents);
   }
 
-  // Deno's native Windows install is an executable, while the rest use cmd shims
-  // https://docs.deno.com/runtime/getting_started/installation/#manual-download
-  const windowsCommand = packageManager === "deno" ? packageManager : `${packageManager}.cmd`;
+  // Bun and Deno ship Windows executables. Other package managers use cmd shims.
+  const windowsCommand = nativeRuntime ? packageManager : `${packageManager}.cmd`;
   const result = isWindows
     ? spawnSync(`${windowsCommand} ${args.join(" ")}`, { ...spawnOptions, shell: true })
     : spawnSync(packageManager, args, spawnOptions);

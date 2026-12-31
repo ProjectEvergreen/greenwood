@@ -18,6 +18,9 @@ $ yarn add @greenwood/cli --dev
 # pnpm
 $ pnpm add -D @greenwood/cli
 
+# Bun
+$ bun add --dev @greenwood/cli
+
 # Deno
 $ deno add --dev npm:@greenwood/cli npm:@rollup/wasm-node@^4.59.0
 ```
@@ -42,3 +45,13 @@ Then in your _package.json_, add the `type` field and `scripts` for the CLI:
 - `greenwood build`: Generates a production build of your project
 - `greenwood develop`: Starts a local development server for your project
 - `greenwood serve`: Runs a production server for a production build
+
+### Bun
+
+Use Bun 1.5.0 or newer. The `--bun` flag runs Greenwood with Bun even when Node.js is installed.
+
+```bash
+$ bun --bun greenwood develop
+$ bun --bun greenwood build
+$ bun --bun greenwood serve
+```

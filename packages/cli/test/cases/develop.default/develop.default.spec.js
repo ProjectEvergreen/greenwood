@@ -980,6 +980,9 @@ describe("Develop Greenwood With: ", function () {
       before(async function () {
         response = await fetch(`${hostname}/api/submit-json`, {
           method: "POST",
+          // Bun sends string bodies without a default Content-Type.
+          // https://github.com/ProjectEvergreen/greenwood/discussions/1980
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: param }),
         });
         data = await response.json();

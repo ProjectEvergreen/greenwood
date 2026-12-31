@@ -48,9 +48,9 @@ describe("Build Greenwood With: Cloudflare Adapter and Base Path", function () {
   const outputUrl = new URL("./", import.meta.url);
   const functionsDir = new URL("./functions/", import.meta.url);
   const publicDir = new URL("./public/", import.meta.url);
-  const hostname = "http://localhost";
   let runner;
   let runtime;
+  let hostname;
 
   before(async function () {
     runner = new Runner();
@@ -90,7 +90,9 @@ describe("Build Greenwood With: Cloudflare Adapter and Base Path", function () {
         },
       ],
     });
-    await runtime.ready;
+    // Bun's fetch does not use Miniflare's Undici dispatcher. Target the actual worker origin.
+    // https://github.com/ProjectEvergreen/greenwood/discussions/1980
+    hostname = (await runtime.ready).origin;
   });
 
   it("should output Worker modules and URL patterns under the base path for SSR and API routes", async function () {
