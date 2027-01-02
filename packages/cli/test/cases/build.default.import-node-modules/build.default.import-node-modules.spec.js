@@ -13,6 +13,8 @@
  * None
  *
  * User Workspace
+ * fixtures/
+ *   punycode/ (copied into node_modules/)
  * src/
  *   pages/
  *     index.html
@@ -68,8 +70,18 @@ describe("Build Greenwood With: ", function () {
         new URL("node_modules/font-awesome/fonts/", outputUrl),
       );
 
+      const punycodeFiles = await getDependencyFiles(
+        new URL("fixtures/punycode/*", outputUrl),
+        new URL("node_modules/punycode/", outputUrl),
+      );
+
       await runner.setup(outputUrl, {
-        setupFiles: [...fontAwesomePackageJson, ...fontAwesomeCssFiles, ...fontAwesomeFontFiles],
+        setupFiles: [
+          ...fontAwesomePackageJson,
+          ...fontAwesomeCssFiles,
+          ...fontAwesomeFontFiles,
+          ...punycodeFiles,
+        ],
       });
       await runner.runCommand(cliUrl, { args: "build" });
 
@@ -96,6 +108,17 @@ describe("Build Greenwood With: ", function () {
         expect(
           await Array.fromAsync(glob("main.*.js", { cwd: this.context.publicDir })),
         ).to.have.lengthOf(1);
+      });
+    });
+
+    // https://github.com/ProjectEvergreen/greenwood/issues/2012
+    describe("a package with the same name as a NodeJS built-in", function () {
+      it("should bundle the installed package instead of leaving a bare import", async function () {
+        const [main] = await Array.fromAsync(glob("main.*.js", { cwd: this.context.publicDir }));
+        const contents = fs.readFileSync(new URL(main, this.context.publicDir), "utf-8");
+
+        expect(contents).to.contain("punycode from node_modules");
+        expect(contents).to.not.match(/(from|import)\s*["']punycode["']/);
       });
     });
 

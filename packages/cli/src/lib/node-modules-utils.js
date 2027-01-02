@@ -5,7 +5,7 @@ import {
 } from "./resource-utils.js";
 import fs from "node:fs/promises";
 import { realpathSync } from "node:fs";
-import { findPackageJSON } from "node:module";
+import { findPackageJSON, isBuiltin } from "node:module";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { parseHtml, createHtmlElement, setHtmlText } from "./html-utils.js";
 import {
@@ -144,7 +144,11 @@ async function getPackageExports(packageJson, resolvedRoot, diagnostics, depende
 // Find a package's real directory from its manifest, including packages with no module entry point.
 // The caller supplies the URL of the project or module that owns the dependency.
 function getPackageRoot(specifier, parent) {
-  const packageJsonPath = findPackageJSON(specifier, new URL(parent));
+  // Deno only looks up the built-in for a name like `punycode`, so ask for the package's manifest instead
+  const packageJsonPath = findPackageJSON(
+    isBuiltin(specifier) ? `${specifier}/package.json` : specifier,
+    new URL(parent),
+  );
 
   if (!packageJsonPath) {
     throw new Error(`Unable to locate package.json for ${specifier}`);

@@ -1,0 +1,7 @@
+{
+  "name": "test-develop-builtin-named-dependencies",
+  "type": "module",
+  "dependencies": {
+    "punycode": "^1.0.0"
+  }
+}

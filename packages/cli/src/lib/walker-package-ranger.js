@@ -12,12 +12,13 @@ function resolveBareSpecifier(specifier, parent, diagnostics = new Map()) {
   let resolvedPath;
 
   try {
+    resolvedPath = new URL("./package.json", getPackageRoot(specifier, parent)).href;
+  } catch (e) {
+    // an installed package wins over a built-in with the same name, since browsers don't have the built-in
     if (isBuiltin(specifier)) {
       return specifier;
     }
 
-    resolvedPath = new URL("./package.json", getPackageRoot(specifier, parent)).href;
-  } catch (e) {
     diagnostics.set(
       specifier,
       `ERROR (${e.code}): unable to resolve specifier => \`${specifier}\`\n${e.message}`,
