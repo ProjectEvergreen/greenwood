@@ -354,7 +354,10 @@ async function bundleSsrPages(compilation, optimizePlugins) {
 
     const prerenderPool =
       prerenderSsrPages.length > 0
-        ? new WorkerPool(config.concurrency, new URL("../lib/ssr-route-worker.js", import.meta.url))
+        ? new WorkerPool(
+            Math.min(config.concurrency, prerenderSsrPages.length),
+            new URL("../lib/ssr-route-worker.js", import.meta.url),
+          )
         : null;
     const { pagesDir, scratchDir } = context;
     // SSR pages do not support static / SPA routing (yet)
