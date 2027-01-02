@@ -33,7 +33,7 @@
  *     app.html
  */
 import { expect } from "chai";
-import { glob } from "node:fs/promises";
+import { expectSsrBundle, readChunks } from "../../../../../test/bundles.js";
 import fs from "node:fs";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -91,12 +91,8 @@ describe("Serve Greenwood With: ", function () {
         );
       });
 
-      it("should have the expected bundled SSR output for the page entry point and chunk file", async function () {
-        const scriptFiles = await Array.fromAsync(
-          glob("index*.js", { cwd: this.context.publicDir }),
-        );
-
-        expect(scriptFiles.length).to.equal(2);
+      it("should have the expected bundled SSR output for the page entry point and chunks", async function () {
+        await expectSsrBundle(this.context.publicDir, "index");
       });
 
       it("should have the expected resource plugin optimization lifecycle content for SSR pages", async function () {
@@ -260,12 +256,8 @@ describe("Serve Greenwood With: ", function () {
         expect(resources.find((resource) => resource.endsWith("/header.js"))).to.not.be.undefined;
       });
 
-      it("should have the expected bundled SSR output for the page entry point and chunk file", async function () {
-        const scriptFiles = await Array.fromAsync(
-          glob("artists*.js", { cwd: this.context.publicDir }),
-        );
-
-        expect(scriptFiles.length).to.equal(2);
+      it("should have the expected bundled SSR output for the page entry point and chunks", async function () {
+        await expectSsrBundle(this.context.publicDir, "artists");
       });
     });
 
@@ -301,12 +293,8 @@ describe("Serve Greenwood With: ", function () {
         expect(cards.length).to.be.greaterThan(0);
       });
 
-      it("should have the expected bundled SSR output for the page entry point and chunk file", async function () {
-        const scriptFiles = await Array.fromAsync(
-          glob("users*.js", { cwd: this.context.publicDir }),
-        );
-
-        expect(scriptFiles.length).to.equal(2);
+      it("should have the expected bundled SSR output for the page entry point and chunks", async function () {
+        await expectSsrBundle(this.context.publicDir, "users");
       });
     });
 
@@ -479,13 +467,7 @@ describe("Serve Greenwood With: ", function () {
       });
 
       it("should prefix all node import specifiers", async function () {
-        const files = await Array.fromAsync(
-          fs.promises.glob("post.route.chunk.*.js", { cwd: new URL("./public", import.meta.url) }),
-        );
-        const contents = await fs.promises.readFile(
-          new URL(`./public/${files[0]}`, import.meta.url),
-          "utf-8",
-        );
+        const contents = await readChunks(this.context.publicDir, "post.route.chunk.*.js");
 
         expect(contents).to.contain("node:assert/strict");
       });

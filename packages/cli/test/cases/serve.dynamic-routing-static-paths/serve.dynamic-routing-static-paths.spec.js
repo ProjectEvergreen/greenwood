@@ -63,12 +63,12 @@ describe("Serve Greenwood With: ", function () {
     });
 
     describe("Build Output", function () {
-      it("should have only two SSR page chunks (for events page)", async function () {
-        const files = await Array.fromAsync(
-          fs.glob("*.js", { cwd: new URL("./public", import.meta.url) }),
+      it("should only emit an SSR entry point for the events page", async function () {
+        const entries = await Array.fromAsync(
+          fs.glob("*.route.js", { cwd: this.context.publicDir }),
         );
 
-        expect(files.length).to.equal(4);
+        expect(entries).to.deep.equal(["events--title-.route.js"]);
       });
     });
 

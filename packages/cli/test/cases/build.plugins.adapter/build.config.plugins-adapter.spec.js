@@ -40,6 +40,7 @@
  *     index.js
  */
 import { expect } from "chai";
+import { expectPackagedChunks } from "../../../../../test/bundles.js";
 import { glob } from "node:fs/promises";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
 import { Runner } from "gallinago";
@@ -213,16 +214,12 @@ describe("Build Greenwood With: ", function () {
 
     // https://github.com/ProjectEvergreen/greenwood/issues/1465
     describe("Adapting of a SSR page function with lots of dynamic chunk bundles", function () {
-      let chunks;
-
-      before(async function () {
-        chunks = await Array.fromAsync(
-          glob("adapter-output/about.route.chunk.*.js", { cwd: outputUrl }),
+      it("should package all chunks emitted for the about page", async function () {
+        await expectPackagedChunks(
+          this.context.publicDir,
+          new URL("adapter-output/", outputUrl),
+          "about.route.chunk.*.js",
         );
-      });
-
-      it("should contain one javascript file in the output directory", async function () {
-        expect(chunks.length).to.equal(22);
       });
     });
   });

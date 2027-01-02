@@ -45,6 +45,7 @@
  *     message.txt
  */
 import { expect } from "chai";
+import { expectPackagedChunks } from "../../../../../test/bundles.js";
 import fs, { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { checkResourceExists } from "../../../../cli/src/lib/resource-utils.js";
@@ -256,12 +257,12 @@ describe("Build Greenwood With: ", function () {
         expect(headers.get("content-type")).to.be.equal("text/html");
       });
 
-      it("should have a route chunk", async () => {
-        const chunks = await Array.fromAsync(
-          glob("./api/fragment.func/fragment.*.js", { cwd: vercelFunctionsOutputUrl }),
+      it("should package all chunks emitted for the fragment route", async function () {
+        await expectPackagedChunks(
+          new URL("api/", this.context.publicDir),
+          new URL("./api/fragment.func/", vercelFunctionsOutputUrl),
+          "fragment.*.js",
         );
-
-        expect(chunks.length).to.equal(1);
       });
     });
 

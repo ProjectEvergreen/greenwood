@@ -40,6 +40,6 @@
   },
   "devDependencies": {
     "@greenwood/cli": "workspace:*",
-    "wc-compiler": "~0.24.0"
+    "wc-compiler": "0.25.0-alpha.0"
   }
 }

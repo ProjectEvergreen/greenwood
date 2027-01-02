@@ -161,6 +161,16 @@ describe("Build Greenwood With: ", function () {
         expect(heading.textContent).to.equal("About Page");
       });
 
+      it("should server-render the counter's initial state and load its client module", function () {
+        const { document } = dom.window;
+        const shadow = document.querySelector('wcc-counter template[shadowrootmode="open"]');
+
+        expect(shadow.content.querySelector("span").textContent.trim()).to.equal(
+          "The count is 0 (even)",
+        );
+        expect(document.querySelector('script[type="module"][src^="/counter."]')).to.exist;
+      });
+
       it("should include the Signal setup script in the page", function () {
         const scripts = Array.from(
           dom.window.document.querySelectorAll('head script[type="module"]'),

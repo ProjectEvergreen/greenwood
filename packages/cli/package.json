@@ -71,7 +71,7 @@
     "livereload": "^0.9.1",
     "node-html-parser": "^9.0.23",
     "rollup": "^4.59.0",
-    "wc-compiler": "~0.24.0"
+    "wc-compiler": "0.25.0-alpha.0"
   },
   "devDependencies": {
     "@awesome.me/webawesome": "3.0.0",

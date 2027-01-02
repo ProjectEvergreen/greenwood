@@ -3,8 +3,9 @@
  * Compile Web Components rendering with JSX using wc-compiler.
  *
  */
+import { readFile } from "node:fs/promises";
 import { generate } from "astring";
-import { parseJsx } from "wc-compiler/jsx-loader";
+import { compileJsxToAst } from "wc-compiler/jsx";
 import {
   mergeImportMap,
   insertAfterImportMap,
@@ -52,17 +53,13 @@ function resolvePluginImports(tree) {
 
 const reportedObservabilityMismatches = new Set();
 
-function hasInferredObservabilityExport(tree) {
+function hasInferredEffects(tree) {
+  // WCC strips the flag and injects an effect import. Authored imports have source offsets.
   return tree.body.some(
     (node) =>
-      node.type === "ExportNamedDeclaration" &&
-      node.declaration?.type === "VariableDeclaration" &&
-      node.declaration.kind === "const" &&
-      node.declaration.declarations.length === 1 &&
-      node.declaration.declarations[0].id.type === "Identifier" &&
-      node.declaration.declarations[0].id.name === "inferredObservability" &&
-      node.declaration.declarations[0].init?.type === "Literal" &&
-      Boolean(node.declaration.declarations[0].init.value),
+      node.type === "ImportDeclaration" &&
+      node.source.value === "wc-compiler/effect" &&
+      node.start === undefined,
   );
 }
 
@@ -83,26 +80,39 @@ class ImportJsxResource {
   }
 
   async serve(url) {
-    // refactor when WCC refactors
-    // https://github.com/ProjectEvergreen/wcc/issues/116
-    const tree = parseJsx(url);
-    // Development uses import maps; file URLs pin runtime imports to the plugin's compiler installation,
-    // for both prerendering and bundling
-    if (process.env.__GWD_COMMAND__ !== "develop") {
-      resolvePluginImports(tree);
-    }
-
-    const result = generate(tree);
+    const tree = compileJsxToAst(await readFile(url, "utf-8"));
+    const inferredEffects = hasInferredEffects(tree);
+    const isDevelop = process.env.__GWD_COMMAND__ === "develop";
 
     if (
       !this.inferredObservability &&
-      !reportedObservabilityMismatches.has(url.pathname) &&
-      hasInferredObservabilityExport(tree)
+      inferredEffects &&
+      !reportedObservabilityMismatches.has(url.pathname)
     ) {
       reportedObservabilityMismatches.add(url.pathname);
       console.warn(
         `Configuration warning: a JSX module (${url.pathname}) exports inferredObservability but the plugin option is not enabled, so the Signal polyfill will not be injected and the page will throw at runtime.  Please pass greenwoodPluginImportJsx({ inferredObservability: true }).`,
       );
+    }
+
+    // Development uses import maps. Pin runtime imports to the plugin's compiler for builds.
+    if (!isDevelop) {
+      resolvePluginImports(tree);
+    }
+
+    let result = generate(tree);
+
+    // WCC initializes Signal for JSX sources, but bundled SSR routes are already JavaScript.
+    // TODO: Revisit global Signal setup and the mismatch warning in the next WCC alpha.
+    // Components that import { Signal } from "signal-polyfill" only need module resolution.
+    if (!isDevelop && this.inferredObservability && inferredEffects) {
+      let alias = "$$gwdSignal";
+      while (result.includes(alias)) {
+        alias += "_";
+      }
+      result = `import { Signal as ${alias} } from "${pluginImports["signal-polyfill"].href}";
+        globalThis.Signal ??= ${alias};
+        ${result}`;
     }
 
     return new Response(result, {

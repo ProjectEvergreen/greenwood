@@ -45,6 +45,7 @@
  *     message.txt
  */
 import { expect } from "chai";
+import { expectPackagedChunks } from "../../../../../test/bundles.js";
 import fs, { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -177,12 +178,12 @@ describe("Build Greenwood With: ", function () {
         expect(headers["content-type"]).to.be.equal("text/html");
       });
 
-      it("should have a route chunk", async () => {
-        const chunks = await Array.fromAsync(
-          glob("./fragment/fragment.*.js", { cwd: awsApiFunctionsOutputUrl }),
+      it("should package all chunks emitted for the fragment route", async function () {
+        await expectPackagedChunks(
+          new URL("api/", this.context.publicDir),
+          new URL("./fragment/", awsApiFunctionsOutputUrl),
+          "fragment.*.js",
         );
-
-        expect(chunks.length).to.equal(1);
       });
     });
 

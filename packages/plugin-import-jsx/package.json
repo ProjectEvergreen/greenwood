@@ -41,7 +41,7 @@
   "dependencies": {
     "astring": "^1.9.0",
     "node-html-parser": "^9.0.23",
-    "wc-compiler": "~0.24.0"
+    "wc-compiler": "0.25.0-alpha.0"
   },
   "devDependencies": {
     "@greenwood/cli": "workspace:*"

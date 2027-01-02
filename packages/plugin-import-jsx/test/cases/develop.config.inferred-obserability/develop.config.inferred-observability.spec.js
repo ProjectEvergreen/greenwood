@@ -107,6 +107,7 @@ describe("Develop Greenwood With: ", function () {
 
       it("should transform the file with the expected usage of signals", function (done) {
         expect(contents.startsWith("import {effect} from 'wc-compiler/effect';")).to.equal(true);
+        expect(contents).not.to.contain("inferredObservability");
         done();
       });
     });

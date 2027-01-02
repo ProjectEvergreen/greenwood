@@ -390,8 +390,8 @@ importers:
         specifier: ^4.59.0
         version: 4.71.1
       wc-compiler:
-        specifier: ~0.24.0
-        version: 0.24.0
+        specifier: 0.25.0-alpha.0
+        version: 0.25.0-alpha.0
     devDependencies:
       '@awesome.me/webawesome':
         specifier: 3.0.0
@@ -499,8 +499,8 @@ importers:
         specifier: workspace:*
         version: link:../cli
       wc-compiler:
-        specifier: ~0.24.0
-        version: 0.24.0
+        specifier: 0.25.0-alpha.0
+        version: 0.25.0-alpha.0
 
   packages/plugin-adapter-cloudflare:
     dependencies:
@@ -518,8 +518,8 @@ importers:
         specifier: 5.20261001.0-alpha
         version: 5.20261001.0-alpha(@types/node@22.20.8)
       wc-compiler:
-        specifier: ~0.24.0
-        version: 0.24.0
+        specifier: 0.25.0-alpha.0
+        version: 0.25.0-alpha.0
 
   packages/plugin-adapter-deno-deploy:
     devDependencies:
@@ -527,8 +527,8 @@ importers:
         specifier: workspace:*
         version: link:../cli
       wc-compiler:
-        specifier: ~0.24.0
-        version: 0.24.0
+        specifier: 0.25.0-alpha.0
+        version: 0.25.0-alpha.0
 
   packages/plugin-adapter-netlify:
     dependencies:
@@ -546,8 +546,8 @@ importers:
         specifier: ^2.0.1
         version: 2.0.1(supports-color@9.4.0)
       wc-compiler:
-        specifier: ~0.24.0
-        version: 0.24.0
+        specifier: 0.25.0-alpha.0
+        version: 0.25.0-alpha.0
 
   packages/plugin-adapter-vercel:
     devDependencies:
@@ -555,8 +555,8 @@ importers:
         specifier: workspace:*
         version: link:../cli
       wc-compiler:
-        specifier: ~0.24.0
-        version: 0.24.0
+        specifier: 0.25.0-alpha.0
+        version: 0.25.0-alpha.0
 
   packages/plugin-babel:
     dependencies:
@@ -660,8 +660,8 @@ importers:
         specifier: ^9.0.23
         version: 9.0.23
       wc-compiler:
-        specifier: ~0.24.0
-        version: 0.24.0
+        specifier: 0.25.0-alpha.0
+        version: 0.25.0-alpha.0
     devDependencies:
       '@greenwood/cli':
         specifier: workspace:*
@@ -680,8 +680,8 @@ importers:
         specifier: ^1.0.1
         version: 1.12.6
       wc-compiler:
-        specifier: ~0.24.0
-        version: 0.24.0
+        specifier: 0.25.0-alpha.0
+        version: 0.25.0-alpha.0
 
   packages/plugin-include-html:
     devDependencies:
@@ -11194,9 +11194,9 @@ packages:
     resolution: {integrity: sha512-3hu+tD8YzSLGuFYtPRb48vdhKMi0KQV5sn+uWr8+7dMEq/2G/dtLrdDinkLjqq5TIbIBjYJ4Ax/n3YiaW7QM8A==}
     engines: {node: 20 || >=22}
 
-  wc-compiler@0.24.0:
-    resolution: {integrity: sha512-D1hHTdu+OJn3+ZQy3wuRjWMN2dr0u9PXSkwXiPRRFYeG+S4wl96KAI1PjzdYkjDicyIORGbifEdV/IZP1Bk0wg==}
-    engines: {node: '>=18'}
+  wc-compiler@0.25.0-alpha.0:
+    resolution: {integrity: sha512-BAayctA70pPOnQlphofnEhRhj57YbYHpRNpiD8ir/a7bYRKr+CLhyN5vpddofQvFl3Cu6pxSkWm0s6ZDk5PjMg==}
+    engines: {node: '>=22.18.0'}
 
   wcwidth@1.0.1:
     resolution: {integrity: sha512-XHPEwS0q6TaxcvG85+8EYkbiCux2XtWG2mkc47Ng2A77BQu9+DqIOJldST4HgPkuea7dvKSj5VgX3P1d4rW8Tg==}
@@ -23892,7 +23892,7 @@ snapshots:
 
   walk-up-path@4.0.0: {}
 
-  wc-compiler@0.24.0:
+  wc-compiler@0.25.0-alpha.0:
     dependencies:
       '@projectevergreen/acorn-jsx-esm': 0.1.1(acorn@8.19.2)
       acorn: 8.19.2

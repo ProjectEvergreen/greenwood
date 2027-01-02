@@ -45,6 +45,7 @@
  *     message.txt
  */
 import { expect } from "chai";
+import { expectPackagedChunks } from "../../../../../test/bundles.js";
 import fs, { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import path from "node:path";
@@ -220,20 +221,18 @@ describe("Build Greenwood With: ", function () {
         expect(headers.get("content-type")).to.be.equal("text/html");
       });
 
-      it("should have a route chunk", async () => {
+      it("should package all chunks emitted for the fragment route", async function () {
         const name = path.basename(apiFunctions[0]).replace(".zip", "");
 
         await extract(apiFunctions[0], {
           dir: fileURLToPath(new URL(`${name}/`, netlifyFunctionsOutputUrl)),
         });
 
-        const chunks = await Array.fromAsync(
-          glob(`./${name}/${name.replace("api-", "")}.*.js`, {
-            cwd: netlifyFunctionsOutputUrl,
-          }),
+        await expectPackagedChunks(
+          new URL("api/", this.context.publicDir),
+          new URL(`./${name}/`, netlifyFunctionsOutputUrl),
+          "fragment.*.js",
         );
-
-        expect(chunks.length).to.equal(1);
       });
     });
 
