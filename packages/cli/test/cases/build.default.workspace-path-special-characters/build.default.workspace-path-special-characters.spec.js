@@ -83,9 +83,10 @@ describe("Build Greenwood With: ", function () {
     });
 
     it("should output the SSR page with a non-ASCII character in its filename", async function () {
-      const contents = await fs.readFile(new URL("café.route.js", this.context.publicDir), "utf-8");
+      const { handler } = await import(new URL("café.route.js", this.context.publicDir));
+      const response = await handler(new Request("http://localhost/café/"));
 
-      expect(contents).to.include("Café");
+      expect(await response.text()).to.include("<h1>Café</h1>");
     });
   });
 

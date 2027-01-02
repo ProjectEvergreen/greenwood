@@ -25,8 +25,7 @@
  *
  */
 import { expect } from "chai";
-import fs from "node:fs";
-import { glob } from "node:fs/promises";
+import { readChunks } from "../../../../../test/bundles.js";
 import { JSDOM } from "jsdom";
 import { Runner } from "gallinago";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -59,12 +58,12 @@ describe("Serve Greenwood With: ", function () {
       const name = "Greenwood";
       let response = {};
       let body;
-      let scripts;
+      let scriptContents;
 
       before(async function () {
         response = await fetch(`${hostname}/api/fragment?name=${name}`);
         body = await response.clone().text();
-        scripts = await Array.fromAsync(glob("public/api/fragment.*.js", { cwd: outputUrl }));
+        scriptContents = await readChunks(outputUrl, "public/api/fragment.*.js");
       });
 
       it("should return a 200 status", function (done) {
@@ -93,16 +92,12 @@ describe("Serve Greenwood With: ", function () {
       });
 
       it("should have the expected output from importing hero.css as a Constructable Stylesheet", function () {
-        const scriptContents = fs.readFileSync(new URL(scripts[0], outputUrl), "utf-8");
-
         expect(scriptContents).to.contain(
           "const sheet = new CSSStyleSheet();sheet.replaceSync(`:host{color:red}`);",
         );
       });
 
       it("should have the expected output from importing hero.json", function () {
-        const scriptContents = fs.readFileSync(new URL(scripts[0], outputUrl), "utf-8");
-
         expect(scriptContents).to.contain('var data = {"image":{"url":"/path/to/image.webp"}};');
       });
     });
@@ -110,14 +105,12 @@ describe("Serve Greenwood With: ", function () {
     describe("SSR route specific behaviors when using a custom element as the page", function () {
       let response = {};
       let body;
-      let scripts;
+      let scriptContents;
 
       before(async function () {
         response = await fetch(`${hostname}/greeting/`);
         body = await response.clone().text();
-        scripts = await Array.fromAsync(
-          glob("public/greeting.route.chunk.*.js", { cwd: outputUrl }),
-        );
+        scriptContents = await readChunks(outputUrl, "public/greeting.route.chunk.*.js");
       });
 
       it("should return a 200 status", function (done) {
@@ -146,16 +139,12 @@ describe("Serve Greenwood With: ", function () {
       });
 
       it("should have the expected output from importing hero.css as a Constructable Stylesheet", function () {
-        const scriptContents = fs.readFileSync(new URL(scripts[0], outputUrl), "utf-8");
-
         expect(scriptContents).to.contain(
           "const sheet = new CSSStyleSheet();sheet.replaceSync(`:host{color:red}`);",
         );
       });
 
       it("should have the expected output from importing hero.json", function () {
-        const scriptContents = fs.readFileSync(new URL(scripts[0], outputUrl), "utf-8");
-
         expect(scriptContents).to.contain('var data = {"image":{"url":"/path/to/image.webp"}};');
       });
     });

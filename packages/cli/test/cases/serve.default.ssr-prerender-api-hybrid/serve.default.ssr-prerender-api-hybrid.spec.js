@@ -26,6 +26,7 @@
  *     app.html
  */
 import { expect } from "chai";
+import { expectSsrBundle } from "../../../../../test/bundles.js";
 import { glob } from "node:fs/promises";
 import { JSDOM } from "jsdom";
 import { getOutputTeardownFiles } from "../../../../../test/utils.js";
@@ -95,11 +96,7 @@ describe("Serve Greenwood With: ", function () {
         });
 
         it("should have the expected bundled SSR output for the page", async function () {
-          const scriptFiles = await Array.fromAsync(
-            glob("index.route*.js", { cwd: this.context.publicDir }),
-          );
-
-          expect(scriptFiles.length).to.equal(2);
+          await expectSsrBundle(this.context.publicDir, "index");
         });
 
         it("should not emit static HTML for the SSR page", async function () {

@@ -21,3 +21,6 @@ allowBuilds:
   puppeteer: true
   unix-dgram: false
   workerd: false
+
+minimumReleaseAgeExclude:
+  - wc-compiler
